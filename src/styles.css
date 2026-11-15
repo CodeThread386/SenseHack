@@ -383,7 +383,7 @@ body{overflow-x:hidden;background:#090909}
 .about-body .about-lead{margin:0 0 clamp(14px,2.6vh,26px);font:500 clamp(16px,min(1.6vw,3vh),22px)/1.5 var(--f-body);color:var(--paper)}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);background:var(--void)}
 .facts div{display:grid;gap:10px;padding:clamp(16px,3vh,30px) clamp(16px,2vw,30px)}
-.facts div+div{border-left:1px solid var(--line)}
+.facts > * + *{border-left:1px solid var(--line)}
 .facts span{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--orange)}
 .facts strong{font:700 clamp(15px,min(1.7vw,3vh),24px)/1.2 var(--f-display);letter-spacing:-.03em;text-transform:uppercase}
 
@@ -448,7 +448,7 @@ body{overflow-x:hidden;background:#090909}
   .reg+.reg{border-left:0;border-top:1px solid var(--line)}
   .about-main{gap:28px;align-items:start}
   .facts{grid-template-columns:minmax(0,1fr)}
-  .facts div+div{border-left:0;border-top:1px solid var(--line)}
+  .facts > * + *{border-left:0;border-top:1px solid var(--line)}
 }
 @media (max-width:520px){
   .pg-ticks i{width:14px}
