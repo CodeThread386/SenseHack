@@ -35,19 +35,21 @@ export function initSite() {
   announcementDownload?.addEventListener('click', closeAnnouncement);
   announcement?.addEventListener('close', markAnnouncementSeen);
 
-  announcement?.addEventListener('click', (e) => {
-    if (e.target !== announcement) return;
-    const rect = announcement.getBoundingClientRect();
-    const isOutside = (
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom
-    );
-    if (isOutside) {
-      closeAnnouncement();
-    }
-  });
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    announcement?.addEventListener('click', (e) => {
+      if (e.target !== announcement) return;
+      const rect = announcement.getBoundingClientRect();
+      const isOutside = (
+        e.clientX < rect.left ||
+        e.clientX > rect.right ||
+        e.clientY < rect.top ||
+        e.clientY > rect.bottom
+      );
+      if (isOutside) {
+        closeAnnouncement();
+      }
+    });
+  }
 
   // 1. Registration Links Configuration
   document.querySelectorAll('.form-link').forEach(link => {
@@ -68,12 +70,28 @@ export function initSite() {
   // 2. Query Submission Form (delivered to ieee@vit.ac.in)
   const form = $('queryForm');
   if (form) {
+    const feedback = $('formFeedback');
+    const emailInput = $('queryEmail');
+    const messageInput = $('queryMessage');
+
+    function clearFieldValidation(input) {
+      if (!input) return;
+      input.removeAttribute('aria-invalid');
+      if (input.getAttribute('aria-describedby') === 'formFeedback') {
+        input.removeAttribute('aria-describedby');
+      }
+      if (feedback && !form.querySelector('[aria-invalid="true"]')) {
+        feedback.textContent = '';
+        feedback.className = 'form-feedback';
+      }
+    }
+
+    emailInput?.addEventListener('input', () => clearFieldValidation(emailInput));
+    messageInput?.addEventListener('input', () => clearFieldValidation(messageInput));
+
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const feedback = $('formFeedback');
       const button = $('querySubmit');
-      const emailInput = $('queryEmail');
-      const messageInput = $('queryMessage');
 
       const email = emailInput ? emailInput.value.trim() : '';
       const message = messageInput ? messageInput.value.trim() : '';
@@ -86,6 +104,9 @@ export function initSite() {
           feedback.className = 'form-feedback error';
           feedback.textContent = 'Please enter a valid email address.';
         }
+        emailInput?.setAttribute('aria-invalid', 'true');
+        emailInput?.setAttribute('aria-describedby', 'formFeedback');
+        clearFieldValidation(messageInput);
         if (emailInput) emailInput.focus();
         return;
       }
@@ -95,6 +116,9 @@ export function initSite() {
           feedback.className = 'form-feedback error';
           feedback.textContent = 'Please write a query of at least 8 characters.';
         }
+        messageInput?.setAttribute('aria-invalid', 'true');
+        messageInput?.setAttribute('aria-describedby', 'formFeedback');
+        clearFieldValidation(emailInput);
         if (messageInput) messageInput.focus();
         return;
       }
@@ -136,6 +160,8 @@ export function initSite() {
           feedback.className = 'form-feedback success';
           feedback.textContent = `Query sent to ${to}. Our team will reply by email.`;
         }
+        clearFieldValidation(emailInput);
+        clearFieldValidation(messageInput);
         form.reset();
       } else {
         // 2) Always works: open the visitor's mail app with the query pre-filled
@@ -143,6 +169,8 @@ export function initSite() {
           feedback.className = 'form-feedback success';
           feedback.textContent = `Opening your email app to send this to ${to}…`;
         }
+        clearFieldValidation(emailInput);
+        clearFieldValidation(messageInput);
         window.location.href = `mailto:${to}?subject=${encodeURIComponent("SenseHack '26 query from " + email)}&body=${encodeURIComponent(message + '\n\nReply to: ' + email)}`;
       }
 
@@ -181,11 +209,19 @@ function initScheduleTabs() {
         if (isSelected) {
           panel.removeAttribute('hidden');
         } else {
-          panel.setAttribute('hidden', '');
+          panel.setAttribute('hidden', 'until-found');
         }
       }
     });
   }
+
+  document.querySelectorAll('.sched-panel').forEach(panel => {
+    panel.addEventListener('beforematch', () => {
+      const tabId = panel.getAttribute('aria-labelledby');
+      const tab = document.getElementById(tabId);
+      if (tab) selectTab(tab);
+    });
+  });
 
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => {

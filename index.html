@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Unbounded:wght@500;700;900&display=swap">
 </head>
 <body>
-<dialog class="announcement" id="announcementDialog" aria-labelledby="announcementTitle" aria-describedby="announcementText">
+<dialog class="announcement" id="announcementDialog" closedby="any" aria-labelledby="announcementTitle" aria-describedby="announcementText">
 <div class="announcement-top"><span class="announcement-tag">IMPORTANT UPDATE</span><span class="announcement-mark" aria-hidden="true">!</span></div>
 <h2 id="announcementTitle">Important for all teams</h2>
 <p id="announcementText">Please submit your team’s idea using the provided template before the deadline. Only shortlisted teams will be invited to Anna Auditorium on <strong>9 December 2026</strong>.</p>
@@ -24,7 +24,23 @@
 <div class="fallback" aria-hidden="true"></div><canvas id="gl" aria-hidden="true"></canvas><div class="flash" id="flash" aria-hidden="true"></div>
 <div class="boot" id="boot" role="status" aria-live="polite"><div class="boot-box"><pre class="boot-log" id="bootLog"></pre><div class="boot-bar"><i id="bootBar"></i></div><div class="boot-row"><span id="bootPct">000%</span><button class="boot-skip" id="bootSkip">Skip ▸</button></div></div></div>
 <header class="top"><nav class="nav" aria-label="Main navigation"><a class="brand" href="#top" aria-label="SenseHack '26 home"><img class="brand-logo" src="/images/logo.png" alt="SenseHack" width="40" height="40"></a><ul class="links"><li><a href="#register">Register</a></li><li><a href="#about">About</a></li><li><a href="#schedule">Schedule</a></li><li><a href="#tracks">Tracks</a></li><li><a href="#gallery">Gallery</a></li><li><a href="#partners">Partners</a></li><li><a href="#faq">FAQ</a></li><li><a href="#contact">Contact</a></li></ul><div class="actions"><a class="btn btn-primary btn-sm" href="#register">Register now ↗</a><button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">Menu</button></div></nav></header>
-<div class="menu" id="menu" hidden><a href="#register">Register</a><a href="#about">About</a><a href="#schedule">Schedule</a><a href="#tracks">Tracks</a><a href="#gallery">Gallery</a><a href="#partners">Partners</a><a href="#faq">FAQ</a><a href="#contact">Contact</a><div class="row"><a class="btn btn-primary" href="#register">Register now ↗</a></div></div>
+<dialog class="menu" id="menu" closedby="any" aria-label="Navigation menu">
+  <div class="menu-top">
+    <span class="menu-tag">NAVIGATION</span>
+    <button class="menu-close" id="menuClose" type="button" aria-label="Close navigation">✕</button>
+  </div>
+  <nav class="menu-nav">
+    <a href="#register">Register</a>
+    <a href="#about">About</a>
+    <a href="#schedule">Schedule</a>
+    <a href="#tracks">Tracks</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#partners">Partners</a>
+    <a href="#faq">FAQ</a>
+    <a href="#contact">Contact</a>
+    <div class="row"><a class="btn btn-primary" href="#register">Register now ↗</a></div>
+  </nav>
+</dialog>
 <main>
 <section class="track" id="top" aria-label="SenseHack cinematic introduction"><div class="frame"><h1 hidden>SenseHack '26</h1>
 <div class="layer l-air on" id="lAir"><div class="air-l"><div class="cta"><a class="btn btn-primary" href="#register">Register your team →</a><a class="btn" href="#tracks">Explore 7 tracks</a></div></div></div>
@@ -181,7 +197,7 @@
 </div>
 </div>
 
-<div class="sched-panel" id="schedOvernight" role="tabpanel" aria-labelledby="tabOvernight" hidden>
+<div class="sched-panel" id="schedOvernight" role="tabpanel" aria-labelledby="tabOvernight" hidden="until-found">
 <div class="sched-banner">
 <span class="sched-banner-icon" aria-hidden="true">
 <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -206,7 +222,7 @@
 </div>
 </div>
 
-<div class="sched-panel" id="schedDay2" role="tabpanel" aria-labelledby="tabDay2" hidden>
+<div class="sched-panel" id="schedDay2" role="tabpanel" aria-labelledby="tabDay2" hidden="until-found">
 <div class="sched-list">
 <article class="sched-item">
 <time class="sched-time">08:00 AM – 09:00 AM</time>
@@ -352,7 +368,10 @@
 <form class="query-form" id="queryForm" novalidate>
 <div class="form-field"><label for="queryEmail">Email Address <span class="req">*</span></label><input id="queryEmail" name="email" type="email" placeholder="you@example.com" required autocomplete="email"></div>
 <div class="form-field"><label for="queryMessage">Your Query <span class="req">*</span></label><textarea id="queryMessage" name="message" rows="4" placeholder="Write your question regarding registration, tracks, hardware, or accommodation…" required minlength="8"></textarea></div>
-<input class="hp-field" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div class="hp-wrap">
+  <label for="hpWebsite">Leave this field empty</label>
+  <input id="hpWebsite" name="website" type="text" tabindex="-1" autocomplete="off">
+</div>
 <div class="qf-foot">
 <button class="btn btn-primary btn-send" type="submit" id="querySubmit"><span class="btn-text">Send Query</span> <span class="btn-arrow">↗</span></button>
 <p class="form-feedback" id="formFeedback" role="status" aria-live="polite"></p>

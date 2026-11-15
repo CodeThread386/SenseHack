@@ -61,16 +61,60 @@ export function createShell() {
 
   const menu = document.getElementById('menu');
   const menuBtn = document.getElementById('menuBtn');
-  const setMenu = (open) => {
-    menu.hidden = !open;
-    menuBtn.setAttribute('aria-expanded', String(open));
-    menuBtn.textContent = open ? 'Close' : 'Menu';
-    document.body.style.overflow = open ? 'hidden' : '';
-    if (lenis) open ? lenis.stop() : lenis.start();
+  const menuClose = document.getElementById('menuClose');
+
+  const startLenisSafely = () => {
+    if (lenis && !document.querySelector('dialog[open]')) {
+      lenis.start();
+    }
   };
-  menuBtn.addEventListener('click', () => setMenu(menu.hidden));
-  addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu && !menu.hidden) setMenu(false);
+
+  const setMenu = (open) => {
+    if (!menu) return;
+    if (open) {
+      menuBtn?.setAttribute('aria-expanded', 'true');
+      if (typeof menu.showModal === 'function') {
+        if (!menu.open) menu.showModal();
+      } else {
+        menu.setAttribute('open', '');
+      }
+      if (lenis) lenis.stop();
+    } else {
+      menuBtn?.setAttribute('aria-expanded', 'false');
+      if (typeof menu.close === 'function') {
+        if (menu.open) menu.close();
+      } else {
+        menu.removeAttribute('open');
+      }
+      startLenisSafely();
+    }
+  };
+
+  menu?.addEventListener('close', () => {
+    menuBtn?.setAttribute('aria-expanded', 'false');
+    startLenisSafely();
+  });
+
+  menuBtn?.addEventListener('click', () => {
+    setMenu(!menu.open);
+  });
+  menuClose?.addEventListener('click', () => {
+    setMenu(false);
+  });
+
+  // Dismiss on blank backdrop space click
+  menu?.addEventListener('click', (e) => {
+    if (e.target === menu) {
+      setMenu(false);
+    }
+  });
+
+  // Automatically close drawer if viewport expands past mobile breakpoint
+  const mql = window.matchMedia('(max-width: 1060px)');
+  mql.addEventListener('change', (e) => {
+    if (!e.matches && menu?.open) {
+      setMenu(false);
+    }
   });
 
   document.querySelectorAll('[data-soon]').forEach(a => a.addEventListener('click', (e) => {
