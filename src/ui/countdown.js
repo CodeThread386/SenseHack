@@ -1,4 +1,4 @@
-export const EVENT_START = new Date('2026-12-09T08:00:00+05:30');
+export const EVENT_START = new Date('2027-01-09T08:00:00+05:30');
 
 export const pad = (n) => String(n).padStart(2, '0');
 

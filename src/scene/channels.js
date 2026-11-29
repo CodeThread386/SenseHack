@@ -161,7 +161,7 @@ export function drawChannel(ctx, idx, S) {
     header(ctx, idx);
     glow(ctx, `${pad(r.d)}:${pad(r.h)}:${pad(r.m)}:${pad(r.s)}`, W / 2, 400, `700 120px ${DISPLAY}`, '#fff3e6', 26);
     glow(ctx, 'DAYS     HRS      MIN      SEC', W / 2, 460, `500 26px ${MONO}`, '#c8a58a', 6);
-    glow(ctx, 'DEC 9–10 · ANNA AUDITORIUM · VIT VELLORE', W / 2, 580, `500 26px ${MONO}`, '#ff7a33', 10);
+    glow(ctx, 'JAN 9–10 · ANNA AUDITORIUM · VIT VELLORE', W / 2, 580, `500 26px ${MONO}`, '#ff7a33', 10);
   } else if (id === 'film') {
     const v = media.video;
     ctx.fillStyle = '#000';
@@ -195,7 +195,7 @@ export function drawChannel(ctx, idx, S) {
     header(ctx, idx);
     glow(ctx, 'A 36-HOUR', W / 2, 250, `700 56px ${DISPLAY}`, '#fff3e6', 22);
     glow(ctx, 'NATIONAL HACKATHON', W / 2, 330, `700 56px ${DISPLAY}`, '#ff5a1f', 22);
-    const lines = ['Hardware + software · 7 tracks', 'Dec 9–10, 2026 · Anna Auditorium', 'VIT Vellore · open to students nationwide'];
+    const lines = ['Hardware + software · 7 tracks', 'Jan 9–10, 2027 · Anna Auditorium', 'VIT Vellore · open to students nationwide'];
     lines.forEach((l, i) => glow(ctx, l, W / 2, 430 + i * 50, `500 28px ${MONO}`, i === 1 ? '#ffb067' : '#d9c3b0', 8));
     glow(ctx, 'By IEEE-VIT × IEEE ComSoc', W / 2, 640, `500 22px ${MONO}`, '#a37556', 6);
   } else if (id === 'tracks') {

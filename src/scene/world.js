@@ -235,7 +235,7 @@ export function createWorld(envTex) {
   });
 
   const diskPos = centerAt(T_DISK);
-  const heroDisk = makeFloppy(scene, '#141110', "sense hack '26", '#ff5a1f', 'dec 9–10 · vit vellore');
+  const heroDisk = makeFloppy(scene, '#141110', "sense hack '26", '#ff5a1f', 'jan 9–10 · vit vellore');
   heroDisk.position.copy(diskPos);
   heroDisk.scale.setScalar(.82);
   heroDisk.visible = false;

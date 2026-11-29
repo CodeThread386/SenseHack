@@ -78,23 +78,25 @@ function drawLabel(ctx, t, i, reveal) {
     for (let c = 0; c < title.length; c++) out += (c / title.length < titleK || title[c] === ' ') ? title[c] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
     title = out;
   }
-  let size = 92;
+  const size = 68;
   ctx.font = `900 ${size}px "Unbounded", "Arial Black", sans-serif`;
-  while (ctx.measureText(t.name.toUpperCase()).width > W - M * 2 && size > 40) {
-    size -= 2;
-    ctx.font = `900 ${size}px "Unbounded", "Arial Black", sans-serif`;
-  }
+  const titleLines = wrap(ctx, title, W - M * 2 - 8);
   ctx.fillStyle = '#141110';
-  fitFill(ctx, title, M, 108 + size, W - M * 2 - 8);
+  const titleLineHeight = size * 1.12;
+  titleLines.forEach((line, lineIndex) => {
+    fitFill(ctx, line, M, 108 + size + lineIndex * titleLineHeight, W - M * 2 - 8);
+  });
 
   const tagA = sstep(.18, .34, k);
   ctx.globalAlpha = tagA;
   ctx.fillStyle = '#c43d0c';
   ctx.font = '56px "Brigold", "Unbounded", "Arial Black", sans-serif';
-  fitFill(ctx, t.tag, M, 108 + size + 70, W - M * 2 - 24);
+  const titleBottom = 108 + size + (titleLines.length - 1) * titleLineHeight;
+  const tagY = titleBottom + 70;
+  fitFill(ctx, t.tag, M, tagY, W - M * 2 - 24);
   ctx.globalAlpha = 1;
 
-  const ruleY = 108 + size + 108;
+  const ruleY = tagY + 38;
   ctx.fillStyle = '#141110';
   ctx.fillRect(M, ruleY, (W - M * 2) * sstep(.25, .4, k), 3);
 
@@ -147,7 +149,7 @@ function drawLabel(ctx, t, i, reveal) {
 
   ctx.fillStyle = '#7a6b60';
   ctx.font = '500 24px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText("SENSEHACK '26 · DEC 9–10 · VIT VELLORE", M, H - 48);
+  ctx.fillText("SENSEHACK '26 · JAN 9–10 · VIT VELLORE", M, H - 48);
   for (let b = 0; b < 22; b++) {
     ctx.fillStyle = '#141110';
     ctx.fillRect(W - M - 170 + b * 8, H - 76, (b * 7) % 3 + 2, 36);

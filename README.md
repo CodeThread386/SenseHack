@@ -1,6 +1,6 @@
 # SenseHack '26
 
-Official website for **SenseHack '26**, a 36-hour national flagship hackathon hosted at **Anna Auditorium, VIT Vellore** on **9–10 December 2026**.
+Official website for **SenseHack '26**, a 36-hour national flagship hackathon hosted at **Anna Auditorium, VIT Vellore** on **9–10 January 2027**.
 
 **Live site:** https://sensehack26.vercel.app/
 
