@@ -29,21 +29,22 @@ export default async function handler(req, res) {
 
   const headers = req.headers || {};
   const originHeader = headers.origin || headers.referer;
-  if (originHeader) {
-    try {
-      const hostname = new URL(originHeader).hostname;
-      const allowed =
-        hostname === 'localhost' ||
-        hostname === '127.0.0.1' ||
-        hostname === 'vit.ac.in' ||
-        hostname.endsWith('.vit.ac.in') ||
-        hostname.endsWith('.vercel.app');
-      if (!allowed) {
-        return res.status(403).json({ error: 'Forbidden: untrusted origin.' });
-      }
-    } catch {
+  if (!originHeader) {
+    return res.status(403).json({ error: 'Forbidden: origin required.' });
+  }
+  try {
+    const hostname = new URL(originHeader).hostname;
+    const allowed =
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === 'vit.ac.in' ||
+      hostname.endsWith('.vit.ac.in') ||
+      hostname.endsWith('.vercel.app');
+    if (!allowed) {
       return res.status(403).json({ error: 'Forbidden: untrusted origin.' });
     }
+  } catch {
+    return res.status(403).json({ error: 'Forbidden: untrusted origin.' });
   }
 
   if (JSON.stringify(req.body || {}).length > 10240) {
