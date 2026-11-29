@@ -1,7 +1,8 @@
 import { REGISTRATION_FORMS, CONTACT_EMAIL } from '../config.js';
+import { G, warp as timelineAt } from '../lib/timeline.js';
 import { startGlyph } from './glyph.js';
 
-export function initSite() {
+export function initSite(shell) {
   startGlyph();
   initScheduleTabs();
 
@@ -22,10 +23,12 @@ export function initSite() {
     markAnnouncementSeen();
     if (typeof announcement?.close === 'function') announcement.close();
     else announcement?.removeAttribute('open');
+    shell?.resumeScroll();
   }
 
   window.addEventListener('boot:done', () => {
     if (announcement && !hasSeenAnnouncement() && !announcement.open) {
+      shell?.pauseScroll();
       if (typeof announcement.showModal === 'function') announcement.showModal();
       else announcement.setAttribute('open', '');
     }
@@ -33,7 +36,10 @@ export function initSite() {
 
   announcementClose?.addEventListener('click', closeAnnouncement);
   announcementDownload?.addEventListener('click', closeAnnouncement);
-  announcement?.addEventListener('close', markAnnouncementSeen);
+  announcement?.addEventListener('close', () => {
+    markAnnouncementSeen();
+    shell?.resumeScroll();
+  });
 
   if (!('closedBy' in HTMLDialogElement.prototype)) {
     announcement?.addEventListener('click', (e) => {
@@ -164,14 +170,16 @@ export function initSite() {
         clearFieldValidation(messageInput);
         form.reset();
       } else {
-        // 2) Always works: open the visitor's mail app with the query pre-filled
         if (feedback) {
-          feedback.className = 'form-feedback success';
-          feedback.textContent = `Opening your email app to send this to ${to}…`;
+          feedback.className = 'form-feedback error';
+          feedback.textContent = '';
+          const mailHref = `mailto:${to}?subject=${encodeURIComponent("SenseHack '26 query from " + email)}&body=${encodeURIComponent(message + '\n\nReply to: ' + email)}`;
+          const a = document.createElement('a');
+          a.className = 'email-inline-link';
+          a.href = mailHref;
+          a.textContent = `Email ${to} directly ↗`;
+          feedback.append(document.createTextNode('Web form unavailable right now. '), a);
         }
-        clearFieldValidation(emailInput);
-        clearFieldValidation(messageInput);
-        window.location.href = `mailto:${to}?subject=${encodeURIComponent("SenseHack '26 query from " + email)}&body=${encodeURIComponent(message + '\n\nReply to: ' + email)}`;
       }
 
       button.disabled = false;
@@ -179,18 +187,57 @@ export function initSite() {
     });
   }
 
-  // 3. Navigation Link Highlighting via IntersectionObserver
+  // 3. Navigation Link Highlighting via rAF-throttled scrollspy
   const navLinks = [...document.querySelectorAll('.links a')];
-  const watched = [...document.querySelectorAll('.pg'), document.getElementById('contact'), document.getElementById('top')].filter(Boolean);
-  if ('IntersectionObserver' in window && watched.length) {
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        navLinks.forEach(a => a.classList.toggle('on', a.getAttribute('href') === `#${entry.target.id}`));
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    watched.forEach(el => io.observe(el));
+  const menuLinks = [...document.querySelectorAll('.menu-nav > a')];
+  const allNavLinks = [...navLinks, ...menuLinks];
+  const siteEl = $('site');
+  const trackEl = $('top');
+  const contactEl = $('contact');
+  const pgSections = [...document.querySelectorAll('#site .pg')];
+
+  function updateScrollspy() {
+    if (!allNavLinks.length) return;
+    let activeId = '';
+    if (siteEl && siteEl.getBoundingClientRect().top > window.innerHeight * 0.45) {
+      if (trackEl) {
+        const trackRect = trackEl.getBoundingClientRect();
+        const trackMax = trackRect.height - window.innerHeight;
+        const pr = trackMax > 0 ? Math.min(1, Math.max(0, -trackRect.top / trackMax)) : 0;
+        const { g } = timelineAt(pr);
+        if (g >= G.gallery[0] && g <= G.gallery[1]) activeId = 'gallery';
+        else if (g >= G.travel2[1] - .02 && g <= G.disks[1]) activeId = 'tracks';
+      }
+    } else {
+      const triggerY = window.innerHeight * 0.4;
+      if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24 ||
+          (contactEl && contactEl.getBoundingClientRect().top <= triggerY)) {
+        activeId = 'contact';
+      } else {
+        for (const sec of pgSections) {
+          if (sec.getBoundingClientRect().top <= triggerY) activeId = sec.id;
+        }
+      }
+    }
+    allNavLinks.forEach(a => {
+      const match = Boolean(activeId) && a.getAttribute('href') === `#${activeId}`;
+      a.classList.toggle('on', match);
+      if (match) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
   }
+
+  let spyRaf = 0;
+  const scheduleScrollspy = () => {
+    if (spyRaf) return;
+    spyRaf = requestAnimationFrame(() => {
+      spyRaf = 0;
+      updateScrollspy();
+    });
+  };
+  window.addEventListener('scroll', scheduleScrollspy, { passive: true });
+  window.addEventListener('resize', scheduleScrollspy, { passive: true });
+  updateScrollspy();
 }
 
 function initScheduleTabs() {

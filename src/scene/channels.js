@@ -200,29 +200,17 @@ export function drawChannel(ctx, idx, S) {
     glow(ctx, 'By IEEE-VIT × IEEE ComSoc', W / 2, 640, `500 22px ${MONO}`, '#a37556', 6);
   } else if (id === 'tracks') {
     header(ctx, idx);
-    const colX = [56, 546];
-    const numGap = 52;
-    const maxTitleW = 380;
     TRACKS.forEach((t, i) => {
-      const col = i < 4 ? 0 : 1;
-      const row = i < 4 ? i : i - 4;
-      const x = colX[col], y = 190 + row * 100;
-      glow(ctx, pad(i + 1), x, y, `700 28px ${MONO}`, '#ff5a1f', 10, 'left');
-
+      const y = 165 + i * 82;
+      glow(ctx, pad(i + 1), 72, y, `700 26px ${MONO}`, '#ff5a1f', 10, 'left');
       const title = t.name.toUpperCase();
-      ctx.font = `700 24px ${DISPLAY}`;
-      const tw = ctx.measureText(title).width;
-      const scale = tw > maxTitleW ? maxTitleW / tw : 1;
-
-      if (scale < 1) {
-        ctx.save();
-        ctx.translate(x + numGap, y);
-        ctx.scale(scale, scale);
-        glow(ctx, title, 0, 0, `700 24px ${DISPLAY}`, '#fff3e6', 12, 'left');
-        ctx.restore();
-      } else {
-        glow(ctx, title, x + numGap, y, `700 24px ${DISPLAY}`, '#fff3e6', 12, 'left');
+      const maxW = 804;
+      let size = 22;
+      for (; size > 18; size -= 2) {
+        ctx.font = `700 ${size}px ${DISPLAY}`;
+        if (ctx.measureText(title).width <= maxW) break;
       }
+      glow(ctx, title, 148, y, `700 ${size}px ${DISPLAY}`, '#fff3e6', 12, 'left');
     });
   } else if (id === 'numbers') {
     header(ctx, idx);

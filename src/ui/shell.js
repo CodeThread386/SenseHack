@@ -117,34 +117,9 @@ export function createShell() {
     }
   });
 
-  document.querySelectorAll('[data-soon]').forEach(a => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    setMenu(false);
-    say(a.dataset.soon + ' links to its section once this hero joins the main site.');
-  }));
-
   const track = document.getElementById('top');
   track.style.height = TRACK_VH + 'vh';
   const progressToY = (p) => track.offsetTop + (track.offsetHeight - innerHeight) * p;
-
-  const rail = document.getElementById('rail');
-  if (rail) CHAPTERS.forEach(c => {
-    const b = document.createElement('button');
-    b.innerHTML = `<span>${c.n} · ${c.name}</span><i></i>`;
-    b.setAttribute('aria-label', `Go to chapter ${c.n}, ${c.name}`);
-    b.addEventListener('click', () => scrollToY(progressToY(c.go)));
-    rail.appendChild(b);
-  });
-
-  document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    setMenu(false);
-    scrollToY(0);
-  }));
-  document.querySelectorAll('[data-jump-ch]').forEach(a => a.addEventListener('click', (e) => {
-    e.preventDefault();
-    scrollToY(progressToY(CHAPTERS[+a.dataset.jumpCh].go));
-  }));
 
   document.querySelectorAll('[data-scramble]').forEach(a => {
     const t = a.textContent;
@@ -154,6 +129,9 @@ export function createShell() {
   document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', (e) => {
       const id = a.getAttribute('href').slice(1);
+      if (id === 'top') {
+        e.preventDefault(); setMenu(false); scrollToY(0); history.replaceState(null, '', '#top'); return;
+      }
       if (id === 'tracks') {
         e.preventDefault(); setMenu(false); scrollToY(progressToY(CHAPTERS[4].go)); history.replaceState(null, '', '#tracks'); return;
       }
@@ -174,5 +152,13 @@ export function createShell() {
     });
   });
 
-  return { lenis, say, track, scrollToY, progressToY, railButtons: rail ? [...rail.querySelectorAll('button')] : [] };
+  return {
+    lenis,
+    say,
+    track,
+    scrollToY,
+    progressToY,
+    pauseScroll: () => lenis?.stop(),
+    resumeScroll: startLenisSafely,
+  };
 }

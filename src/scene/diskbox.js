@@ -78,9 +78,13 @@ function drawLabel(ctx, t, i, reveal) {
     for (let c = 0; c < title.length; c++) out += (c / title.length < titleK || title[c] === ' ') ? title[c] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
     title = out;
   }
-  const size = 68;
-  ctx.font = `900 ${size}px "Unbounded", "Arial Black", sans-serif`;
-  const titleLines = wrap(ctx, title, W - M * 2 - 8);
+  let size = 68;
+  let titleLines;
+  for (; size >= 50; size -= 6) {
+    ctx.font = `900 ${size}px "Unbounded", "Arial Black", sans-serif`;
+    titleLines = wrap(ctx, title, W - M * 2 - 8);
+    if (titleLines.length <= 2 || size === 50) break;
+  }
   ctx.fillStyle = '#141110';
   const titleLineHeight = size * 1.12;
   titleLines.forEach((line, lineIndex) => {
@@ -129,21 +133,31 @@ function drawLabel(ctx, t, i, reveal) {
   }
 
   const chips = t.focus.split('·').map(s => s.trim()).filter(Boolean);
+  let chipSize = 24;
+  let chipPad = 16;
+  const chipGap = 12;
+  const maxChipRowW = W - M * 2;
+  for (; chipSize >= 18; chipSize -= 2) {
+    chipPad = chipSize <= 20 ? 12 : 16;
+    ctx.font = `600 ${chipSize}px "IBM Plex Mono", ui-monospace, monospace`;
+    const totalChipW = chips.reduce((sum, c, idx) => sum + ctx.measureText(c.toUpperCase()).width + chipPad * 2 + (idx ? chipGap : 0), 0);
+    if (totalChipW <= maxChipRowW || chipSize === 18) break;
+  }
   let x = M;
-  ctx.font = '600 25px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.font = `600 ${chipSize}px "IBM Plex Mono", ui-monospace, monospace`;
   chips.forEach((c, ci) => {
-    const a = sstep(.8 + ci * .05, .88 + ci * .05, k);
+    const a = sstep(.62 + ci * .05, .74 + ci * .05, k);
     if (a <= 0) return;
     const label = c.toUpperCase();
-    const w = ctx.measureText(label).width + 36;
+    const w = ctx.measureText(label).width + chipPad * 2;
     if (x + w > W - M) return;
     ctx.globalAlpha = a;
     ctx.strokeStyle = '#141110';
     ctx.lineWidth = 3;
     ctx.strokeRect(x, chipY - 34, w, 48);
     ctx.fillStyle = '#141110';
-    ctx.fillText(label, x + 18, chipY);
-    x += w + 14;
+    ctx.fillText(label, x + chipPad, chipY);
+    x += w + chipGap;
   });
   ctx.globalAlpha = 1;
 
@@ -163,10 +177,20 @@ function drawBack(ctx, t, i) {
   ctx.fillStyle = t.stripe;
   ctx.fillRect(0, 0, W, 26);
   ctx.fillStyle = '#141110';
-  ctx.font = '900 150px "Unbounded", "Arial Black", sans-serif';
-  ctx.fillText(pad(i + 1), 28, 200);
-  ctx.font = '600 24px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText(t.name.toUpperCase(), 32, 262);
+  ctx.font = '900 144px "Unbounded", "Arial Black", sans-serif';
+  ctx.fillText(pad(i + 1), 28, 186);
+  const backTitle = t.name.toUpperCase();
+  let backSize = 22;
+  ctx.font = `600 ${backSize}px "IBM Plex Mono", ui-monospace, monospace`;
+  let backLines = wrap(ctx, backTitle, W - 64);
+  if (backLines.length > 2) {
+    backSize = 18;
+    ctx.font = `600 ${backSize}px "IBM Plex Mono", ui-monospace, monospace`;
+    backLines = wrap(ctx, backTitle, W - 64);
+  }
+  backLines.slice(0, 2).forEach((ln, li) => {
+    ctx.fillText(ln, 32, 228 + li * 26);
+  });
 }
 
 function makeTrackDisk(t, i) {

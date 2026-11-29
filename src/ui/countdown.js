@@ -13,11 +13,9 @@ export function remain() {
 export function startCountdown() {
   const cells = {};
   document.querySelectorAll('[data-cd]').forEach(el => { cells[el.dataset.cd] = el; });
-  const inline = document.getElementById('tm2');
   const tick = () => {
     const r = remain();
     for (const k in cells) cells[k].textContent = pad(r[k]);
-    if (inline) inline.textContent = `${pad(r.d)}d ${pad(r.h)}:${pad(r.m)}:${pad(r.s)}`;
   };
   tick();
   setInterval(tick, 1000);

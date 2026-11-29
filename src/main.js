@@ -19,8 +19,10 @@ import { initSite } from './ui/site.js';
 
 const shell = createShell();
 startCountdown();
-initSite();
+initSite(shell);
 const boot = startBoot();
+const cursor = createCursor();
+const layers = createLayers(shell);
 
 const canvas = document.getElementById('gl');
 let renderer = null;
@@ -30,7 +32,28 @@ try {
   boot.ready();
 }
 
-if (renderer) run(renderer);
+if (renderer) {
+  run(renderer);
+} else {
+  document.documentElement.classList.add('no-webgl');
+  let noWebglRaf = 0;
+  const updateNoWebgl = () => {
+    noWebglRaf = 0;
+    const rect = shell.track.getBoundingClientRect();
+    document.documentElement.classList.toggle('intro-finished', rect.bottom < innerHeight * .2);
+    const max = rect.height - innerHeight;
+    const pr = max > 0 ? Math.min(1, Math.max(0, -rect.top / max)) : 0;
+    const { p, g } = timelineAt(pr);
+    const q = Math.max(0, (p - P_CUT) / (1 - P_CUT));
+    layers({ p, pr, q, g, inWorld: p >= P_CUT, glitch: 0, z: 0, speed: 0 });
+  };
+  const scheduleNoWebgl = () => {
+    if (!noWebglRaf) noWebglRaf = requestAnimationFrame(updateNoWebgl);
+  };
+  window.addEventListener('scroll', scheduleNoWebgl, { passive: true });
+  window.addEventListener('resize', scheduleNoWebgl, { passive: true });
+  updateNoWebgl();
+}
 
 function run(renderer) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -40,8 +63,6 @@ function run(renderer) {
   const world = createWorld(envTex);
   const tv = createTV(envTex);
   const post = createPost(renderer, tv.scene, tv.camera);
-  const cursor = createCursor();
-  const layers = createLayers(shell.railButtons, shell);
 
   const canvasFonts = ['700 56px "Unbounded"', '900 92px "Unbounded"', '500 36px "IBM Plex Mono"', '600 25px "IBM Plex Mono"', '500 36px "Inter"'];
   const redrawAll = () => { redrawLabels(); world.diskBox.redraw(); tv.refreshText(); };
