@@ -27,7 +27,7 @@ const layers = createLayers(shell);
 const canvas = document.getElementById('gl');
 let renderer = null;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 } catch (e) {
   boot.ready();
 }
@@ -83,15 +83,19 @@ function run(renderer) {
       [.60, zBox + 6], [.63, zBox], [Q_DISKS, zBox - .5], [.70, -97], [.745, -106], [.80, -128], [1, -156]]);
   }
 
-  let W = 0, H = 0, portrait = false, baseFov = 50;
+  let W = 0, H = 0, portrait = false, baseFov = 50, dprCap = 0;
+  function applySize() {
+    const dpr = Math.min(devicePixelRatio || 1, dprCap || (W < 760 ? 1.25 : 1.5));
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(W, H, false);
+    post.setSize(W, H, dpr);
+  }
   function resize() {
     W = innerWidth;
     H = innerHeight;
     portrait = W / H < .8;
-    const dpr = Math.min(devicePixelRatio || 1, W < 760 ? 1.5 : 1.75);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(W, H, false);
-    post.setSize(W, H, dpr);
+    dprCap = W < 760 ? 1.25 : 1.5;
+    applySize();
     world.camera.aspect = W / H;
     tv.camera.aspect = W / H;
     baseFov = portrait ? 64 : 50;
@@ -213,15 +217,41 @@ function run(renderer) {
   const tmp = new THREE.Vector3();
   const look = new THREE.Vector3();
   let time = 0, frameN = 0, prevZ = null, warp = 0, first = true, lastQ = 0, wasOn = 0;
+  let rafId = 0, slowFrames = 0;
+  const scheduleFrame = () => {
+    if (!rafId && !document.hidden) rafId = requestAnimationFrame(frame);
+  };
+  addEventListener('visibilitychange', () => {
+    if (!document.hidden) { clock.getDelta(); scheduleFrame(); }
+  });
+  addEventListener('scroll', () => {
+    if (!rafId && shell.track.getBoundingClientRect().bottom > -50) {
+      clock.getDelta();
+      scheduleFrame();
+    }
+  }, { passive: true });
 
   function frame() {
+    rafId = 0;
+    if (document.hidden) return;
     const dt = Math.min(clock.getDelta(), .05);
     const motion = REDUCE ? 0 : 1;
     if (!REDUCE) time += dt;
     frameN++;
 
+    if (frameN > 20 && dprCap > 1) {
+      if (dt > 0.022) slowFrames++;
+      else slowFrames = Math.max(0, slowFrames - 1);
+      if (slowFrames >= 20) {
+        dprCap = Math.max(1, dprCap - 0.25);
+        slowFrames = 0;
+        applySize();
+      }
+    }
+
     const rect = shell.track.getBoundingClientRect();
     document.documentElement.classList.toggle('intro-finished', rect.bottom < innerHeight * .2);
+    if (!first && rect.bottom <= -50) return;
     const max = rect.height - innerHeight;
     const pr = max > 0 ? Math.min(1, Math.max(0, -rect.top / max)) : 0;
     const { p, g } = timelineAt(pr);
@@ -297,7 +327,7 @@ function run(renderer) {
       world.screenCamera.lookAt(0, 0, WORLD_Z0 - 10);
       world.camLight.position.copy(world.screenCamera.position);
       world.diskBox.group.visible = false;
-      if (u.uMix.value < .999 || frameN % 6 === 0) {
+      if (frameN === 1 || (u.uMix.value < .999 && frameN % 2 === 0)) {
         world.glow.visible = true;
         renderer.setRenderTarget(tv.worldTarget);
         renderer.render(world.scene, world.screenCamera);
@@ -389,7 +419,7 @@ function run(renderer) {
       document.documentElement.classList.add('gl-ready');
       boot.ready();
     }
-    requestAnimationFrame(frame);
+    if (rect.bottom > -50) scheduleFrame();
   }
-  requestAnimationFrame(frame);
+  scheduleFrame();
 }

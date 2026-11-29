@@ -12,7 +12,7 @@ export function startGlyph() {
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return;
 
-  let W = 0, H = 0, adv = 9.6, rowH = 16, cols = 0, rows = 0, fontPx = 16, grid = new Float32Array(0), visible = true, last = 0;
+  let W = 0, H = 0, adv = 9.6, rowH = 16, cols = 0, rows = 0, fontPx = 16, grid = new Float32Array(0), visible = false, last = 0;
   const small = () => innerWidth < 760;
 
   // Pointer interaction: the field bulges and ripples outward around the cursor.
@@ -27,11 +27,11 @@ export function startGlyph() {
   addEventListener('blur', () => { ptr.energy = 0; });
 
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const dpr = 1;
     W = innerWidth;
     H = innerHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    canvas.width = W;
+    canvas.height = H;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fontPx = small() ? 13 : 16;
     rowH = small() ? 14 : 17;
@@ -135,7 +135,7 @@ export function startGlyph() {
     ptr.sy += (ptr.y - ptr.sy) * .22;
     ptr.energy *= .96;
     const active = ptr.seen && ptr.energy > .01;
-    const gap = active ? 33 : (small() ? 80 : 50);
+    const gap = active ? 33 : (small() ? 110 : 85);
     if (now - last < gap) return;
     last = now;
     draw(now);

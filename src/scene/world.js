@@ -68,7 +68,7 @@ function tunnelMaterial() {
 }
 
 function buildTunnel(material) {
-  const NR = 150, RS = 96, NL = 40, LS = 320;
+  const NR = 100, RS = 64, NL = 32, LS = 200;
   const count = NR * RS * 2 + NL * LS * 2;
   const prm = new Float32Array(count * 2);
   const tt = (u) => Math.pow(u, 1.12);
@@ -97,7 +97,7 @@ function buildTunnel(material) {
 }
 
 function buildStars() {
-  const N = 2800, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const N = 1600, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
   const tints = ['#f3eadf', '#f3eadf', '#ffffff', '#ffc9a3', '#ff8a50', '#ffb067'].map(h => new THREE.Color(h));
   for (let i = 0; i < N; i++) {
     const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = 50 + Math.random() * 200, s = Math.sqrt(1 - u * u);
