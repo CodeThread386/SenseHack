@@ -254,7 +254,7 @@ function run(renderer) {
       const o = shell.lenis.options;
       o.wheelMultiplier += (target - o.wheelMultiplier) * Math.min(1, dt * 5);
     }
-    world.update({ time, dt, q, motion });
+    world.update({ time, dt, q, motion, camera: cam });
     tv.state.burst = Math.max(0, tv.state.burst - dt);
 
     let z = WORLD_Z0, speed = 0;

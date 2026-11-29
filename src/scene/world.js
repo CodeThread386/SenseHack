@@ -269,15 +269,22 @@ export function createWorld(envTex) {
 
   paintPlanets(planets);
 
-  function update({ time, dt, q, motion }) {
+  function update({ time, dt, q, motion, camera }) {
     for (const d of discs) d.material.uniforms.uTime.value = time;
 
     for (const o of drifters) {
       const u = o.userData, kick = 1 + u.kick;
       u.kick *= Math.exp(-dt * 1.8);
-      o.rotation.x += u.spin.x * dt * motion * kick;
-      o.rotation.y += u.spin.y * dt * motion * kick;
-      o.rotation.z += u.spin.z * dt * motion * kick;
+      if (u.shutter && camera) {
+        o.lookAt(camera.position);
+        o.rotateY(Math.sin(time * .7 + u.ph) * .22 * motion);
+        o.rotateX(Math.cos(time * .5 + u.ph) * .14 * motion);
+        o.rotateZ(Math.sin(time * .4 + u.ph) * .12 * motion + u.kick * .35);
+      } else {
+        o.rotation.x += u.spin.x * dt * motion * kick;
+        o.rotation.y += u.spin.y * dt * motion * kick;
+        o.rotation.z += u.spin.z * dt * motion * kick;
+      }
       o.position.y = u.base.y + Math.sin(time * u.bob + u.ph) * .22;
     }
 
