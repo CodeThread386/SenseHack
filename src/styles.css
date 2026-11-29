@@ -608,7 +608,7 @@ body{font-synthesis:none}
   background:radial-gradient(closest-side,rgba(9,9,9,.82),rgba(9,9,9,.5) 62%,rgba(9,9,9,0))}
 
 /* v4: numbers-only track picker with arrows & mobile overflow clamp */
-.trk2d{align-items:center;gap:6px;padding:6px;max-width:min(calc(100vw - 24px),440px);width:max-content;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.trk2d{align-items:center;gap:6px;padding:6px;max-width:min(calc(100vw - 24px),468px);width:max-content;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .trk2d-chip{display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;border-radius:50%;font:600 12px var(--f-mono);color:var(--dim)}
 .trk2d-chip.on{color:var(--ink);background:var(--orange);border-color:var(--orange)}
 .trk2d-arrow{display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--paper);cursor:pointer;transition:background .2s,border-color .2s,opacity .2s}
