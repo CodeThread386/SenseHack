@@ -165,7 +165,7 @@ export function createTV(envTex) {
     x.fillStyle = '#9d9186';
     x.font = '600 26px "IBM Plex Mono", monospace';
     x.textAlign = 'center';
-    x.fillText('SENSE·26', 128, 34);
+    x.fillText('SENSE·27', 128, 34);
     brandTex.needsUpdate = true;
   };
   drawBrand();

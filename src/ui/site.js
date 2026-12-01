@@ -173,7 +173,7 @@ export function initSite(shell) {
         if (feedback) {
           feedback.className = 'form-feedback error';
           feedback.textContent = '';
-          const mailHref = `mailto:${to}?subject=${encodeURIComponent("SenseHack '26 query from " + email)}&body=${encodeURIComponent(message + '\n\nReply to: ' + email)}`;
+          const mailHref = `mailto:${to}?subject=${encodeURIComponent("SenseHack '27 query from " + email)}&body=${encodeURIComponent(message + '\n\nReply to: ' + email)}`;
           const a = document.createElement('a');
           a.className = 'email-inline-link';
           a.href = mailHref;

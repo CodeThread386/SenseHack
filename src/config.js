@@ -1,4 +1,4 @@
-// Registration links for SenseHack '26
+// Registration links for SenseHack '27
 export const REGISTRATION_FORMS = {
   // VIT Vellore students: Event Registration (Google Form)
   vitEvent: 'https://forms.gle/i8Q19FFKn4TkdXmF7',

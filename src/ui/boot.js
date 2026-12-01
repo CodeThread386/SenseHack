@@ -1,11 +1,11 @@
 import { REDUCE } from './shell.js';
 
 const LINES = [
-  'SENSE-BIOS v26.0',
+  'SENSE-BIOS v27.0',
   'MEMORY TEST ........ 640K OK',
   'DETECTING DISPLAY .. CRT 14" COLOUR',
   'WARMING TUBE ....... OK',
-  'TUNING CHANNEL 26',
+  'TUNING CHANNEL 27',
   'LOADING TUNNEL.SYS',
   'READY.'
 ];

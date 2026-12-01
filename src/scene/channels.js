@@ -140,7 +140,7 @@ export function drawChannel(ctx, idx, S) {
   if (id === 'title') {
     const blink = (Date.now() / 530 | 0) % 2 === 0;
     ctx.font = `900 112px ${DISPLAY}`;
-    const a = 'SENSEHACK ', b = '’26';
+    const a = 'SENSEHACK ', b = '’27';
     const wa = ctx.measureText(a).width, wb = ctx.measureText(b).width;
     const scale = Math.min(1, 900 / (wa + wb));
     ctx.save();

@@ -119,7 +119,7 @@ export async function paintPlanets(list) {
   }
 }
 
-export const LABELS = ["sense hack '26", 'track ??', 'do not erase', 'firmware_v2', 'hello, world', 'backup · 1987', 'pitch_deck', 'signal_26', 'ideas_v2', 'final_FINAL'];
+export const LABELS = ["sense hack '27", 'track ??', 'do not erase', 'firmware_v2', 'hello, world', 'backup · 1987', 'pitch_deck', 'signal_27', 'ideas_v2', 'final_FINAL'];
 
 const metalMat = new THREE.MeshStandardMaterial({ color: '#c9c4c0', metalness: .9, roughness: .32 });
 const darkMat = new THREE.MeshStandardMaterial({ color: '#141110', roughness: .8 });

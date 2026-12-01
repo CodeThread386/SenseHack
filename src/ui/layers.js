@@ -281,7 +281,7 @@ export function createLayers(shell) {
       : '');
     if (sigA > .5 && !sigShown) {
       sigShown = true;
-      scramble(sigLine, 'Re-tuning to channel 26…', 700);
+      scramble(sigLine, 'Re-tuning to channel 27…', 700);
     } else if (sigA < .1) {
       sigShown = false;
     }

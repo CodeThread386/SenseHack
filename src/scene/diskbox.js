@@ -163,7 +163,7 @@ function drawLabel(ctx, t, i, reveal) {
 
   ctx.fillStyle = '#7a6b60';
   ctx.font = '500 24px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText("SENSEHACK '26 · JAN 9–10 · VIT VELLORE", M, H - 48);
+  ctx.fillText("SENSEHACK '27 · JAN 9–10 · VIT VELLORE", M, H - 48);
   for (let b = 0; b < 22; b++) {
     ctx.fillStyle = '#141110';
     ctx.fillRect(W - M - 170 + b * 8, H - 76, (b * 7) % 3 + 2, 36);
@@ -241,7 +241,7 @@ function drawPlate(ctx, w, h) {
   ctx.fillRect(0, 0, w, 16);
   ctx.fillStyle = '#6b5f55';
   ctx.font = '600 38px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText("SENSEHACK '26 · TRACK DISKS", 46, 100);
+  ctx.fillText("SENSEHACK '27 · TRACK DISKS", 46, 100);
   ctx.fillStyle = '#24140a';
   ctx.font = '150px "Brigold", "Unbounded", "Arial Black", sans-serif';
   ctx.fillText('07 tracks', 46, 240);
