@@ -1,5 +1,5 @@
 
-import { monotone, sstep } from './utils.js';
+import { monotone, sstep, bump } from './utils.js';
 
 export const P_CUT = .16;
 const D_OLD = 2.6;
@@ -8,7 +8,7 @@ const Q_HOLD = .55;
 const PART = {
   numOut: .45,
   travel1: 1.15,
-  gallery: 3.0,
+  gallery: 1.1,
   travel2: 1.3,
   disks: 5.4,
   pause: 1
@@ -83,3 +83,13 @@ export const diskRaw = (i) => {
   const p = (i + .5 + DISK_LEAD) / (DISK_N + DISK_EXTRA);
   return galleryRaw(G.disks[0] + p * (G.disks[1] - G.disks[0]));
 };
+
+const GD = G.gallery[1] - G.gallery[0];
+export const GAL_IN0 = G.gallery[0] + GD * .04;
+export const GAL_IN1 = G.gallery[0] + GD * .22;
+export const GAL_OUT0 = G.gallery[1] - GD * .20;
+export const GAL_OUT1 = G.gallery[1] - GD * .04;
+export const galleryAmt = (g) => bump(GAL_IN0, GAL_IN1, GAL_OUT0, GAL_OUT1, g);
+export const boxAmt = (g, q) => sstep(G.travel2[0] + .02, G.travel2[1] - .005, g)
+  * (1 - sstep(.655, .675, q))
+  * (1 - sstep(G.disks[1] - .04, G.disks[1], g));

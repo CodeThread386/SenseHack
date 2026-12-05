@@ -7,15 +7,20 @@ export const CHAPTERS = [
   { n: '01', name: 'On air', at: 0, go: 0 },
   { n: '02', name: 'Seven tracks', at: toRaw(.24), go: toRaw(.27) },
   { n: '03', name: 'By the numbers', at: toRaw(.52), go: toRaw(.58) },
-  { n: '04', name: 'Gallery', at: galleryRaw(G.gallery[0] + .03), go: galleryRaw(G.gallery[0] + .09) },
+  { n: '04', name: 'Gallery', at: galleryRaw(G.gallery[0] + (G.gallery[1] - G.gallery[0]) * .12), go: galleryRaw(G.gallery[0] + (G.gallery[1] - G.gallery[0]) * .45) },
   { n: '05', name: 'Track archive', at: galleryRaw(G.travel2[1] - .01), go: diskRaw(0) },
   { n: '06', name: 'Signal lost', at: postRaw(.655), go: postRaw(.69) }
 ];
 
 const GLYPHS = '▓▒░#%&@$01<>/\\';
 
+const scrambleRaf = new WeakMap();
+
 export function scramble(el, text, dur = 420) {
-  if (REDUCE) {
+  const prev = scrambleRaf.get(el);
+  if (prev) cancelAnimationFrame(prev);
+  if (REDUCE || dur <= 0) {
+    scrambleRaf.delete(el);
     el.textContent = text;
     return;
   }
@@ -27,7 +32,8 @@ export function scramble(el, text, dur = 420) {
       out += (i / text.length < k || text[i] === ' ') ? text[i] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
     }
     el.textContent = out;
-    if (k < 1) requestAnimationFrame(step);
+    if (k < 1) scrambleRaf.set(el, requestAnimationFrame(step));
+    else scrambleRaf.delete(el);
   })(t0);
 }
 

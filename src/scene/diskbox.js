@@ -12,8 +12,13 @@ const HEIGHT = 1.4;
 const WALL = .1;
 const Y_REST = -.42;
 const Y_RISE = 1.55;
-const EJECT_T = 1.35;
-const RETURN_T = .62;
+const EJECT_T = 1.25;
+const RETURN_T = .45;
+const VEL_RATE = 6;
+const FAST_ON = .14;
+const FAST_OFF = .09;
+const FAST_HOLD_T = .10;
+const DWELL_T = .15;
 const LABEL_W = 1024, LABEL_H = 838;
 export const BOX_YAW = .5;
 export const BOX_FIT = { w: 3.4, h: 3.4, midY: .15 };
@@ -23,7 +28,6 @@ const pad = (n) => String(n).padStart(2, '0');
 const easeInOut = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeIn = (t) => t * t * t;
 const outBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-const GLYPHS = '▓▒░#%&@$01<>/';
 const isDark = (hex) => { const c = new THREE.Color(hex); return c.r * .3 + c.g * .59 + c.b * .11 < .45; };
 
 function wrap(ctx, text, maxW) {
@@ -49,7 +53,7 @@ function fitFill(ctx, text, x, y, maxW) {
   ctx.restore();
 }
 
-function drawLabel(ctx, t, i, reveal) {
+function drawLabel(ctx, t, i) {
   const W = LABEL_W, H = LABEL_H, M = 52;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#efe6da';
@@ -70,14 +74,7 @@ function drawLabel(ctx, t, i, reveal) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  const k = Math.max(0, Math.min(1, reveal));
-  const titleK = sstep(0, .22, k);
-  let title = t.name.toUpperCase();
-  if (titleK < 1) {
-    let out = '';
-    for (let c = 0; c < title.length; c++) out += (c / title.length < titleK || title[c] === ' ') ? title[c] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
-    title = out;
-  }
+  const title = t.name.toUpperCase();
   let size = 68;
   let titleLines;
   for (; size >= 50; size -= 6) {
@@ -91,18 +88,15 @@ function drawLabel(ctx, t, i, reveal) {
     fitFill(ctx, line, M, 108 + size + lineIndex * titleLineHeight, W - M * 2 - 8);
   });
 
-  const tagA = sstep(.18, .34, k);
-  ctx.globalAlpha = tagA;
   ctx.fillStyle = '#c43d0c';
   ctx.font = '56px "Brigold", "Unbounded", "Arial Black", sans-serif';
   const titleBottom = 108 + size + (titleLines.length - 1) * titleLineHeight;
   const tagY = titleBottom + 70;
   fitFill(ctx, t.tag, M, tagY, W - M * 2 - 24);
-  ctx.globalAlpha = 1;
 
   const ruleY = tagY + 38;
   ctx.fillStyle = '#141110';
-  ctx.fillRect(M, ruleY, (W - M * 2) * sstep(.25, .4, k), 3);
+  ctx.fillRect(M, ruleY, W - M * 2, 3);
 
   const chipY = H - 150;
   const descTop = ruleY + 66, descBottom = chipY - 34 - 26;
@@ -116,21 +110,9 @@ function drawLabel(ctx, t, i, reveal) {
   }
   const lh = dSize * 1.36;
   ctx.fillStyle = '#2a1d16';
-  const total = t.desc.length;
-  let shown = Math.floor(sstep(.32, .82, k) * total);
   lines.forEach((ln, li) => {
-    const part = ln.slice(0, Math.max(0, shown));
-    shown -= ln.length + 1;
-    ctx.fillText(part, M, descTop + li * lh);
+    ctx.fillText(ln, M, descTop + li * lh);
   });
-  if (k > .32 && k < .84 && (Date.now() / 300 | 0) % 2 === 0) {
-    const li = Math.min(lines.length - 1, lines.findIndex((_, j) => lines.slice(0, j + 1).join(' ').length >= Math.floor(sstep(.32, .82, k) * total)));
-    const row = li < 0 ? lines.length - 1 : li;
-    const typed = Math.floor(sstep(.32, .82, k) * total) - lines.slice(0, row).join(' ').length - (row ? 1 : 0);
-    const x = M + ctx.measureText(lines[row].slice(0, Math.max(0, typed))).width + 4;
-    ctx.fillStyle = '#ff5a1f';
-    ctx.fillRect(x, descTop + row * lh - dSize * .83, 18, dSize);
-  }
 
   const chips = t.focus.split('·').map(s => s.trim()).filter(Boolean);
   let chipSize = 24;
@@ -145,13 +127,10 @@ function drawLabel(ctx, t, i, reveal) {
   }
   let x = M;
   ctx.font = `600 ${chipSize}px "IBM Plex Mono", ui-monospace, monospace`;
-  chips.forEach((c, ci) => {
-    const a = sstep(.62 + ci * .05, .74 + ci * .05, k);
-    if (a <= 0) return;
+  chips.forEach((c) => {
     const label = c.toUpperCase();
     const w = ctx.measureText(label).width + chipPad * 2;
     if (x + w > W - M) return;
-    ctx.globalAlpha = a;
     ctx.strokeStyle = '#141110';
     ctx.lineWidth = 3;
     ctx.strokeRect(x, chipY - 34, w, 48);
@@ -159,7 +138,6 @@ function drawLabel(ctx, t, i, reveal) {
     ctx.fillText(label, x + chipPad, chipY);
     x += w + chipGap;
   });
-  ctx.globalAlpha = 1;
 
   ctx.fillStyle = '#7a6b60';
   ctx.font = '500 24px "IBM Plex Mono", ui-monospace, monospace';
@@ -211,8 +189,8 @@ function makeTrackDisk(t, i) {
   }
   g.add(shutter);
 
-  const tex = canvasTex(LABEL_W, LABEL_H, (c) => drawLabel(c, t, i, 1));
-  tex.anisotropy = 8;
+  const tex = canvasTex(LABEL_W, LABEL_H, (c) => drawLabel(c, t, i));
+  tex.anisotropy = 4;
   const label = new THREE.Mesh(new THREE.PlaneGeometry(3.24, 3.24 * LABEL_H / LABEL_W), new THREE.MeshStandardMaterial({ map: tex, roughness: .85, envMapIntensity: .3 }));
   label.position.set(0, -.36, .072);
   g.add(label);
@@ -229,7 +207,7 @@ function makeTrackDisk(t, i) {
 
   g.userData = {
     trackIndex: i, label: `Track ${pad(i + 1)} · ${t.name} · click`, shutter, tex, backTex,
-    phase: 'in', t: 0, reveal: 1, peek: 0, spin: 0, spinVel: 0, drawn: 1
+    phase: 'in', t: 0, peek: 0, spin: 0, spinVel: 0, resumeFrom: null, from: null
   };
   return g;
 }
@@ -298,6 +276,7 @@ export function createDiskBox(scene) {
   const yAxis = new THREE.Vector3(0, 1, 0), zAxis = new THREE.Vector3(0, 0, 1);
 
   let dragVel = 0, dragT = 0, active = -1, override = null, overrideT = 0, hoverIdx = -1, jolt = 0, dragging = false, dragX = 0, dragMoved = 0, clock = 0;
+  let gEma = 0, fastScroll = false, slowT = 0, dwellWant = -1, dwellT = 0;
 
   function presentPose(camera, out) {
     const d = 3.4;
@@ -315,17 +294,48 @@ export function createDiskBox(scene) {
   }
   const pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
 
-  function redrawLabel(d, k) {
+  function snapToSlot(d, i) {
     const u = d.userData;
-    drawLabel(u.tex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex, k);
-    u.tex.needsUpdate = true;
-    u.drawn = k;
+    d.position.set(slotX(i), Y_REST, 0);
+    d.quaternion.copy(slotQ);
+    d.scale.setScalar(K);
+    u.shutter.position.x = .15;
+    u.phase = 'in';
+    u.t = 0;
+    u.peek = 0;
+    u.spin = 0;
+    u.spinVel = 0;
+    u.resumeFrom = null;
+    u.from = null;
+    u.label = `Track ${pad(i + 1)} · ${TRACKS[i].name} · click`;
+    leds[i].material.opacity = .15;
   }
 
-  function update({ dt, time, want, boxIn, mouse, motion, camera, base }) {
+  function reset() {
+    root.visible = false;
+    active = -1;
+    override = null;
+    jolt = 0;
+    dragging = false;
+    hoverIdx = -1;
+    gEma = 0;
+    fastScroll = false;
+    slowT = 0;
+    dwellWant = -1;
+    dwellT = 0;
+    disks.forEach((d, i) => {
+      const u = d.userData;
+      if (u.phase !== 'in' || u.peek > 0) snapToSlot(d, i);
+    });
+  }
+
+  function update({ dt, time, want, boxIn, scrollSpeed = 0, isJump = false, mouse, motion, camera, base }) {
     clock += dt;
     root.visible = boxIn > .002;
-    if (!root.visible) return;
+    if (!root.visible) {
+      reset();
+      return;
+    }
     const arrive = boxIn * boxIn * (3 - 2 * boxIn);
     jolt *= Math.exp(-dt * 7);
     root.position.set(base.x, base.y - (1 - arrive) * 1.6, base.z);
@@ -334,26 +344,99 @@ export function createDiskBox(scene) {
     box.position.y = -Math.sin(clock * 38) * .05 * jolt;
     box.scale.set(1 + .04 * jolt, 1 - .06 * jolt, 1 + .04 * jolt);
 
-    if (override !== null && (want === override || clock - overrideT > 3.2)) override = null;
-    const desired = boxIn > .6 ? (override !== null ? override : want) : -1;
+    const effDt = Math.max(dt, 1e-3);
+    gEma += (scrollSpeed - gEma) * (1 - Math.exp(-effDt * VEL_RATE));
+    if (isJump) {
+      gEma = Math.max(gEma, FAST_ON * 1.5);
+      fastScroll = true;
+      slowT = 0;
+    } else if (gEma > FAST_ON) {
+      fastScroll = true;
+      slowT = 0;
+    } else if (fastScroll) {
+      if (gEma <= FAST_OFF) {
+        slowT += dt;
+        if (slowT >= FAST_HOLD_T) fastScroll = false;
+      } else {
+        slowT = 0;
+      }
+    }
+
+    if (fastScroll || boxIn <= .6 || want < 0) {
+      dwellWant = -1;
+      dwellT = 0;
+    } else if (want !== dwellWant) {
+      dwellWant = want;
+      dwellT = 0;
+    } else {
+      dwellT = Math.min(DWELL_T, dwellT + dt);
+    }
+
+    if (override !== null && ((!fastScroll && want === override && dwellT >= DWELL_T) || clock - overrideT > 3.2)) {
+      override = null;
+    }
+    const desired = boxIn <= .6
+      ? -1
+      : fastScroll
+        ? -1
+        : override !== null
+          ? (want === override || clock - overrideT >= 0.07 ? override : -1)
+          : (dwellT >= DWELL_T ? want : -1);
 
     if (active >= 0) {
       const u = disks[active].userData;
-      if (desired !== active && (u.phase === 'out' || u.phase === 'eject')) {
-        u.phase = 'return';
-        u.t = 0;
-        u.from = { pos: disks[active].position.clone(), quat: disks[active].quaternion.clone(), scale: disks[active].scale.x };
-        sfx.spin();
+      if (desired !== active) {
+        if (!u.resumeFrom && u.phase === 'eject' && u.t < 0.03) {
+          dragging = false;
+          snapToSlot(disks[active], active);
+          active = -1;
+        } else if (u.phase === 'out' || u.phase === 'eject') {
+          dragging = false;
+          const slotOnly = !u.resumeFrom && u.phase === 'eject' && u.t < 0.28;
+          u.resumeFrom = null;
+          u.from = {
+            pos: disks[active].position.clone(),
+            quat: disks[active].quaternion.clone(),
+            scale: disks[active].scale.x,
+            shutterX: u.shutter.position.x,
+            slotOnly
+          };
+          u.phase = 'return';
+          u.t = 0;
+          sfx.spin();
+        }
+      } else if (u.phase === 'return') {
+        if (u.from?.slotOnly) {
+          const targetA = Math.max(0, Math.min(1, (disks[active].position.y - Y_REST) / (Y_RISE - Y_REST)));
+          let lo = 0, hi = 0.28;
+          for (let k = 0; k < 14; k++) {
+            const mid = (lo + hi) * .5;
+            if (easeInOut(sstep(0, .34, mid)) < targetA) lo = mid;
+            else hi = mid;
+          }
+          u.resumeFrom = null;
+          u.from = null;
+          u.phase = 'eject';
+          u.t = (lo + hi) * .5;
+        } else {
+          u.resumeFrom = { pos: disks[active].position.clone(), quat: disks[active].quaternion.clone(), scale: disks[active].scale.x, shutterX: u.shutter.position.x };
+          u.from = null;
+          u.phase = 'eject';
+          u.t = 0;
+        }
+        u.spin = 0;
+        u.spinVel = 0;
+        sfx.eject();
       }
-    } else if (desired >= 0) {
+    }
+    if (active < 0 && desired >= 0) {
       active = desired;
       const u = disks[active].userData;
+      u.resumeFrom = null;
       u.phase = 'eject';
       u.t = 0;
       u.spin = 0;
       u.spinVel = 0;
-      u.reveal = 0;
-      redrawLabel(disks[active], 0);
       sfx.eject();
     }
 
@@ -376,23 +459,29 @@ export function createDiskBox(scene) {
       leds[i].material.opacity = u.phase === 'eject' ? (Math.sin(clock * 30) > 0 ? 1 : .3) : 1;
 
       if (u.phase === 'eject') {
-        u.t = motion ? Math.min(1, u.t + dt / EJECT_T) : 1;
-        const a = easeInOut(sstep(0, .24, u.t));
-        const b = easeInOut(sstep(.2, .78, u.t));
-        const c = sstep(.62, 1, u.t);
-        tmpV.set(sx, Y_REST + (Y_RISE - Y_REST) * a + Math.sin(u.t * 40) * .03 * (1 - a), 0);
-        d.position.copy(tmpV).lerp(pose.pos, b);
-        workQ.copy(slotQ).slerp(pose.quat, b);
-        extraQ.setFromAxisAngle(yAxis, Math.PI * 2 * easeInOut(sstep(.24, .9, u.t)));
-        d.quaternion.copy(workQ).multiply(extraQ);
-        const sc = K + (pose.scale - K) * b;
-        d.scale.setScalar(c > 0 ? K + (pose.scale - K) * outBack(Math.min(1, b)) : sc);
-        u.shutter.position.x = .15 - .62 * sstep(.75, 1, u.t);
-        if (u.t > .6) u.reveal = Math.min(1, u.reveal + dt / 1.7);
-        if (u.t >= 1) { u.phase = 'out'; u.label = 'Drag to spin · click to twirl'; sfx.click(); }
+        if (u.resumeFrom) {
+          u.t = motion ? Math.min(1, u.t + dt / (EJECT_T * 0.65)) : 1;
+          const k = easeInOut(u.t);
+          d.position.copy(u.resumeFrom.pos).lerp(pose.pos, k);
+          d.quaternion.copy(u.resumeFrom.quat).slerp(pose.quat, k);
+          d.scale.setScalar(u.resumeFrom.scale + (pose.scale - u.resumeFrom.scale) * k);
+          u.shutter.position.x = u.resumeFrom.shutterX + ((.15 - .62) - u.resumeFrom.shutterX) * k;
+        } else {
+          u.t = motion ? Math.min(1, u.t + dt / EJECT_T) : 1;
+          const a = easeInOut(sstep(0, .34, u.t));
+          const b = easeInOut(sstep(.28, .86, u.t));
+          const c = sstep(.70, 1, u.t);
+          tmpV.set(sx, Y_REST + (Y_RISE - Y_REST) * a + Math.sin(u.t * 32) * .025 * (1 - a), 0);
+          d.position.copy(tmpV).lerp(pose.pos, b);
+          workQ.copy(slotQ).slerp(pose.quat, b);
+          extraQ.setFromAxisAngle(yAxis, Math.PI * 2 * easeInOut(sstep(.32, .94, u.t)));
+          d.quaternion.copy(workQ).multiply(extraQ);
+          const sc = K + (pose.scale - K) * b;
+          d.scale.setScalar(c > 0 ? K + (pose.scale - K) * outBack(Math.min(1, b)) : sc);
+          u.shutter.position.x = .15 - .62 * sstep(.80, 1, u.t);
+        }
+        if (u.t >= 1) { u.resumeFrom = null; u.phase = 'out'; u.label = 'Drag to spin · click to twirl'; sfx.click(); }
       } else if (u.phase === 'out') {
-        if (motion) u.reveal = Math.min(1, u.reveal + dt / 1.7);
-        else u.reveal = 1;
         if (dragging) {
           u.spinVel = 0;
         } else {
@@ -409,30 +498,36 @@ export function createDiskBox(scene) {
         d.scale.setScalar(pose.scale);
         u.shutter.position.x = .15 - .62;
       } else if (u.phase === 'return') {
-        u.t = motion ? Math.min(1, u.t + dt / RETURN_T) : 1;
-        const r = easeIn(Math.min(1, u.t / .72));
-        const drop = easeInOut(sstep(.62, 1, u.t));
-        tmpV.set(sx, Y_RISE, 0);
-        d.position.copy(u.from.pos).lerp(tmpV, r);
-        d.position.y += (Y_REST - Y_RISE) * drop;
-        workQ.copy(u.from.quat).slerp(slotQ, easeInOut(Math.min(1, u.t / .8)));
-        extraQ.setFromAxisAngle(zAxis, Math.sin(Math.min(1, u.t / .8) * Math.PI) * .9);
-        d.quaternion.copy(workQ).multiply(extraQ);
-        d.scale.setScalar(u.from.scale + (K - u.from.scale) * r);
-        u.shutter.position.x = .15 - .62 * (1 - r);
+        const retDur = (desired >= 0 || fastScroll) ? RETURN_T / 1.6 : RETURN_T;
+        u.t = motion ? Math.min(1, u.t + dt / retDur) : 1;
+        if (u.from.slotOnly) {
+          const k = easeInOut(u.t);
+          tmpV.set(sx, Y_REST, 0);
+          d.position.copy(u.from.pos).lerp(tmpV, k);
+          d.quaternion.copy(u.from.quat).slerp(slotQ, k);
+          d.scale.setScalar(u.from.scale + (K - u.from.scale) * k);
+          u.shutter.position.x = u.from.shutterX + (.15 - u.from.shutterX) * k;
+        } else {
+          const r = easeIn(Math.min(1, u.t / .72));
+          const drop = easeInOut(sstep(.62, 1, u.t));
+          tmpV.set(sx, Y_RISE, 0);
+          d.position.copy(u.from.pos).lerp(tmpV, r);
+          d.position.y += (Y_REST - Y_RISE) * drop;
+          workQ.copy(u.from.quat).slerp(slotQ, easeInOut(Math.min(1, u.t / .8)));
+          extraQ.setFromAxisAngle(zAxis, Math.sin(Math.min(1, u.t / .8) * Math.PI) * .9);
+          d.quaternion.copy(workQ).multiply(extraQ);
+          d.scale.setScalar(u.from.scale + (K - u.from.scale) * r);
+          u.shutter.position.x = u.from.shutterX + (.15 - u.from.shutterX) * r;
+        }
         if (u.t >= 1) {
+          u.from = null;
           u.phase = 'in';
           u.label = `Track ${pad(i + 1)} · ${TRACKS[i].name} · click`;
-          u.reveal = 1;
-          redrawLabel(d, 1);
           active = -1;
           jolt = 1;
           sfx.insert();
         }
       }
-
-      if (u.phase !== 'in' && u.reveal < 1 && Math.abs(u.reveal - u.drawn) > .004) redrawLabel(d, u.reveal);
-      else if (u.phase === 'out' && u.drawn < 1 && u.reveal >= 1) redrawLabel(d, 1);
     });
   }
 
@@ -451,7 +546,7 @@ export function createDiskBox(scene) {
     },
     grab(x) { dragging = true; dragX = x; dragMoved = 0; dragVel = 0; dragT = performance.now(); },
     drag(x) {
-      if (!dragging || active < 0) return;
+      if (!dragging || active < 0 || disks[active].userData.phase !== 'out') return;
       const dx = x - dragX;
       dragX = x;
       dragMoved += Math.abs(dx);
@@ -474,12 +569,22 @@ export function createDiskBox(scene) {
         sfx.spin();
       }
     },
+    reset,
+    warmup(renderer) {
+      if (!renderer?.initTexture) return;
+      renderer.initTexture(plateTex);
+      disks.forEach((d) => {
+        renderer.initTexture(d.userData.tex);
+        renderer.initTexture(d.userData.backTex);
+      });
+    },
     redraw() {
       drawPlate(plateTex.image.getContext('2d'), plateTex.image.width, plateTex.image.height);
       plateTex.needsUpdate = true;
       disks.forEach(d => {
         const u = d.userData;
-        redrawLabel(d, u.phase === 'in' ? 1 : u.reveal);
+        drawLabel(u.tex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex);
+        u.tex.needsUpdate = true;
         drawBack(u.backTex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex);
         u.backTex.needsUpdate = true;
       });
