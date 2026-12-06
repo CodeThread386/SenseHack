@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { V, sstep, bump, monotone, fontsReady } from './lib/utils.js';
-import { P_CUT, G, Q_DISKS, DISK_N, warp as timelineAt, diskScroll, diskRaw } from './lib/timeline.js';
+import { P_CUT, G, Q_DISKS, warp as timelineAt, diskScroll, diskRaw, diskOut } from './lib/timeline.js';
 import { sound, sfx } from './ui/sound.js';
 import { createShell, REDUCE } from './ui/shell.js';
 import { startCountdown } from './ui/countdown.js';
@@ -171,8 +171,12 @@ function run(renderer) {
       if (world.diskBox.isOut(u.trackIndex)) {
         world.diskBox.grab(e.clientX);
         cursor.grab(true);
-      } else if (world.diskBox.pick(u.trackIndex)) {
-        shell.lenis ? shell.lenis.scrollTo(shell.progressToY(diskRaw(u.trackIndex)), { duration: 1.1 }) : shell.scrollToY(shell.progressToY(diskRaw(u.trackIndex)));
+      } else {
+        // Jump to that disk's slot on the scroll track; the scroll position then plays it out.
+        const y = shell.progressToY(diskRaw(u.trackIndex));
+        const hops = Math.abs(world.diskBox.current() - (u.trackIndex + .5));
+        if (shell.lenis) shell.lenis.scrollTo(y, { duration: Math.min(2.4, .7 + .3 * hops) });
+        else shell.scrollToY(y);
       }
       return;
     }
@@ -386,12 +390,10 @@ function run(renderer) {
 
       world.updateDisk({ time, dt, q, mouse, motion });
 
-      const ds = diskScroll(g);
-      const wantDisk = ds < -.02 || ds >= DISK_N - .05 ? -1 : Math.min(DISK_N - 1, Math.max(0, Math.floor(ds)));
       const boxIn = sstep(G.travel2[0] + .02, G.travel2[1] - .005, g)
         * (1 - sstep(.655, .675, q))
-        * (1 - sstep(G.disks[1] - .04, G.disks[1], g));
-      world.diskBox.update({ dt, time, want: wantDisk, boxIn, mouse, motion, camera: cam, base: world.diskPos });
+        * (1 - diskOut(g));
+      world.diskBox.update({ dt, time, ds: diskScroll(g), boxIn, mouse, motion, camera: cam, base: world.diskPos });
 
       post.retro.uSmear.value = sstep(.765, .955, q);
     }

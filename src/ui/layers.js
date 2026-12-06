@@ -1,6 +1,6 @@
 import { sstep, bump } from '../lib/utils.js';
 import { REDUCE, scramble } from './shell.js';
-import { G, diskScroll, diskRaw } from '../lib/timeline.js';
+import { G, diskScroll, diskRaw, diskOut } from '../lib/timeline.js';
 import { TRACKS } from '../data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -254,7 +254,7 @@ export function createLayers(shell) {
       }
     }
 
-    const diskA = bump(G.travel2[1] - .02, G.travel2[1] + .015, G.disks[1] - .04, G.disks[1], g) * (inWorld ? 1 : 0);
+    const diskA = sstep(G.travel2[1] - .02, G.travel2[1] + .015, g) * (1 - diskOut(g)) * (inWorld ? 1 : 0);
     setLayer(disksLayer, diskA);
     if (diskA > .01) {
       const ds = diskScroll(g);

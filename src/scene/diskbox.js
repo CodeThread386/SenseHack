@@ -12,8 +12,14 @@ const HEIGHT = 1.4;
 const WALL = .1;
 const Y_REST = -.42;
 const Y_RISE = 1.55;
-const EJECT_T = 1.35;
-const RETURN_T = .62;
+// One scroll unit per disk (see diskScroll in lib/timeline.js). Inside a disk's unit t = 0..1:
+//   0 .. E_END        eject: rises out of the box and flies to the camera
+//   E_END .. R_START  shown: held in front of the camera, label types itself out
+//   R_START .. 1      return: flies back over its slot and drops in
+// The pose is a pure function of scroll, so scrolling up replays everything in reverse.
+const E_END = .28;
+const R_START = .72;
+const TAU = Math.PI * 2;
 const LABEL_W = 1024, LABEL_H = 838;
 export const BOX_YAW = .5;
 export const BOX_FIT = { w: 3.4, h: 3.4, midY: .15 };
@@ -21,7 +27,6 @@ export const BOX_FIT = { w: 3.4, h: 3.4, midY: .15 };
 const slotX = (i) => (i - (N - 1) / 2) * PITCH;
 const pad = (n) => String(n).padStart(2, '0');
 const easeInOut = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeIn = (t) => t * t * t;
 const outBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 const GLYPHS = '▓▒░#%&@$01<>/';
 const isDark = (hex) => { const c = new THREE.Color(hex); return c.r * .3 + c.g * .59 + c.b * .11 < .45; };
@@ -229,7 +234,7 @@ function makeTrackDisk(t, i) {
 
   g.userData = {
     trackIndex: i, label: `Track ${pad(i + 1)} · ${t.name} · click`, shutter, tex, backTex,
-    phase: 'in', t: 0, reveal: 1, peek: 0, spin: 0, spinVel: 0, drawn: 1
+    phase: 'in', reveal: 1, typed: 1, peek: 0, spin: 0, spinVel: 0, drawn: 1
   };
   return g;
 }
@@ -293,12 +298,16 @@ export function createDiskBox(scene) {
 
   const tmpV = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3();
   const slotQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
-  const presentQ = new THREE.Quaternion(), rootQ = new THREE.Quaternion(), extraQ = new THREE.Quaternion(), workQ = new THREE.Quaternion();
+  const rootQ = new THREE.Quaternion(), extraQ = new THREE.Quaternion(), workQ = new THREE.Quaternion();
   const extraE = new THREE.Euler();
   const yAxis = new THREE.Vector3(0, 1, 0), zAxis = new THREE.Vector3(0, 0, 1);
+  const pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
+  const held = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
 
-  let dragVel = 0, dragT = 0, active = -1, override = null, overrideT = 0, hoverIdx = -1, jolt = 0, dragging = false, dragX = 0, dragMoved = 0, clock = 0;
+  let ds = 0, primed = false, shown = -1, hoverIdx = -1;
+  let dragging = false, dragX = 0, dragMoved = 0, dragVel = 0, dragT = 0;
 
+  // Where a disk sits when it is in front of the camera (root-local).
   function presentPose(camera, out) {
     const d = 3.4;
     const visH = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -313,7 +322,20 @@ export function createDiskBox(scene) {
     out.scale = s / root.scale.x;
     return out;
   }
-  const pose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), scale: 1 };
+
+  // The "shown" pose with hover-parallax, bob and the user's spin. w fades the live motion in/out
+  // so the eject and return paths join the shown pose without a jump.
+  function heldPose(w, spin, time, mouse, motion) {
+    held.pos.copy(pose.pos);
+    held.pos.y += Math.sin(time * 1.3) * .05 * motion * w / root.scale.x;
+    extraE.set(
+      (-mouse.y * .16 + Math.sin(time * .8) * .025) * motion * w,
+      mouse.x * .3 * motion * w + spin,
+      Math.sin(time * .6) * .02 * motion * w
+    );
+    extraQ.setFromEuler(extraE);
+    held.quat.copy(pose.quat).multiply(extraQ);
+  }
 
   function redrawLabel(d, k) {
     const u = d.userData;
@@ -322,117 +344,126 @@ export function createDiskBox(scene) {
     u.drawn = k;
   }
 
-  function update({ dt, time, want, boxIn, mouse, motion, camera, base }) {
-    clock += dt;
+  const landing = (t) => {
+    const r = (t - R_START) / (1 - R_START);
+    return sstep(.78, 1, r) * (1 - sstep(1, 1.45, r));
+  };
+
+  function setPhase(d, i, phase) {
+    const u = d.userData;
+    if (u.phase === phase) return;
+    const from = u.phase;
+    u.phase = phase;
+    u.label = phase === 'hold' ? 'Drag to spin · click to twirl' : `Track ${pad(i + 1)} · ${TRACKS[i].name} · click`;
+    if (phase === 'eject' && from === 'in') sfx.eject();
+    else if (phase === 'hold' && from === 'eject') sfx.click();
+    else if (phase === 'return' && from === 'hold') sfx.spin();
+    else if (phase === 'in' && from === 'return') sfx.insert();
+  }
+
+  function update({ dt, time, ds: target, boxIn, mouse, motion, camera, base }) {
     root.visible = boxIn > .002;
-    if (!root.visible) return;
+    if (!root.visible || !primed) {
+      ds = target;
+      primed = true;
+      if (!root.visible) return;
+    } else if (!motion || Math.abs(target - ds) < .0004) {
+      ds = target;
+    } else {
+      ds += (target - ds) * (1 - Math.exp(-dt * 10));
+    }
+
     const arrive = boxIn * boxIn * (3 - 2 * boxIn);
-    jolt *= Math.exp(-dt * 7);
+    let jolt = 0;
+    for (let i = 0; i < N; i++) jolt = Math.max(jolt, landing(ds - i));
+
     root.position.set(base.x, base.y - (1 - arrive) * 1.6, base.z);
     root.scale.setScalar(.2 + .8 * arrive);
     root.rotation.set(0, BOX_YAW + (mouse.x * .1 + Math.sin(time * .3) * .03) * motion, 0);
-    box.position.y = -Math.sin(clock * 38) * .05 * jolt;
-    box.scale.set(1 + .04 * jolt, 1 - .06 * jolt, 1 + .04 * jolt);
-
-    if (override !== null && (want === override || clock - overrideT > 3.2)) override = null;
-    const desired = boxIn > .6 ? (override !== null ? override : want) : -1;
-
-    if (active >= 0) {
-      const u = disks[active].userData;
-      if (desired !== active && (u.phase === 'out' || u.phase === 'eject')) {
-        u.phase = 'return';
-        u.t = 0;
-        u.from = { pos: disks[active].position.clone(), quat: disks[active].quaternion.clone(), scale: disks[active].scale.x };
-        sfx.spin();
-      }
-    } else if (desired >= 0) {
-      active = desired;
-      const u = disks[active].userData;
-      u.phase = 'eject';
-      u.t = 0;
-      u.spin = 0;
-      u.spinVel = 0;
-      u.reveal = 0;
-      redrawLabel(disks[active], 0);
-      sfx.eject();
-    }
+    box.position.y = -.05 * jolt;
+    box.scale.set(1 + .03 * jolt, 1 - .05 * jolt, 1 + .03 * jolt);
 
     presentPose(camera, pose);
+    shown = -1;
 
     disks.forEach((d, i) => {
       const u = d.userData;
+      const t = ds - i;
       const sx = slotX(i);
-      u.peek += ((i === hoverIdx && u.phase === 'in' ? 1 : 0) - u.peek) * (1 - Math.exp(-dt * 12));
-      const slotY = Y_REST + u.peek * .32 + (i === active ? 0 : Math.sin(clock * 38 + i) * .02 * jolt);
+      const phase = t <= 0 || t >= 1 ? 'in' : t < E_END ? 'eject' : t < R_START ? 'hold' : 'return';
+      setPhase(d, i, phase);
+      if (phase === 'hold') shown = i;
 
-      if (u.phase === 'in') {
-        d.position.set(sx, slotY, 0);
+      const lit = sstep(-.02, .05, t) * (1 - sstep(.97, 1.03, t));
+      leds[i].material.opacity = .15 + .85 * lit;
+
+      // The spin the user adds by dragging always settles back to a whole turn.
+      if (phase === 'in') {
+        u.spin = 0;
+        u.spinVel = 0;
+      } else if (dragging && phase === 'hold') {
+        u.spinVel = 0;
+      } else {
+        const rest = Math.round(u.spin / TAU) * TAU;
+        u.spinVel += (rest - u.spin) * 7 * dt;
+        u.spinVel *= Math.exp(-dt * 3);
+        u.spin += u.spinVel * dt;
+      }
+
+      u.peek += ((i === hoverIdx && phase === 'in' ? 1 : 0) - u.peek) * (1 - Math.exp(-dt * 12));
+
+      if (phase === 'in') {
+        d.position.set(sx, Y_REST + u.peek * .32 - .03 * jolt, 0);
         d.quaternion.copy(slotQ);
         d.scale.setScalar(K);
-        leds[i].material.opacity += (.15 - leds[i].material.opacity) * .2;
+        u.shutter.position.x = .15;
         return;
       }
 
-      leds[i].material.opacity = u.phase === 'eject' ? (Math.sin(clock * 30) > 0 ? 1 : .3) : 1;
-
-      if (u.phase === 'eject') {
-        u.t = motion ? Math.min(1, u.t + dt / EJECT_T) : 1;
-        const a = easeInOut(sstep(0, .24, u.t));
-        const b = easeInOut(sstep(.2, .78, u.t));
-        const c = sstep(.62, 1, u.t);
-        tmpV.set(sx, Y_REST + (Y_RISE - Y_REST) * a + Math.sin(u.t * 40) * .03 * (1 - a), 0);
-        d.position.copy(tmpV).lerp(pose.pos, b);
-        workQ.copy(slotQ).slerp(pose.quat, b);
-        extraQ.setFromAxisAngle(yAxis, Math.PI * 2 * easeInOut(sstep(.24, .9, u.t)));
+      if (phase === 'eject') {
+        const e = t / E_END;
+        const rise = easeInOut(sstep(0, .32, e));
+        const fly = easeInOut(sstep(.28, 1, e));
+        const turn = easeInOut(sstep(.3, .95, e));
+        heldPose(fly, u.spin, time, mouse, motion);
+        tmpV.set(sx, Y_REST + (Y_RISE - Y_REST) * rise + Math.sin(e * 40) * .03 * (1 - rise), 0);
+        d.position.copy(tmpV).lerp(held.pos, fly);
+        workQ.copy(slotQ).slerp(held.quat, fly);
+        extraQ.setFromAxisAngle(yAxis, TAU * turn);
         d.quaternion.copy(workQ).multiply(extraQ);
-        const sc = K + (pose.scale - K) * b;
-        d.scale.setScalar(c > 0 ? K + (pose.scale - K) * outBack(Math.min(1, b)) : sc);
-        u.shutter.position.x = .15 - .62 * sstep(.75, 1, u.t);
-        if (u.t > .6) u.reveal = Math.min(1, u.reveal + dt / 1.7);
-        if (u.t >= 1) { u.phase = 'out'; u.label = 'Drag to spin · click to twirl'; sfx.click(); }
-      } else if (u.phase === 'out') {
-        if (motion) u.reveal = Math.min(1, u.reveal + dt / 1.7);
-        else u.reveal = 1;
-        if (dragging) {
-          u.spinVel = 0;
-        } else {
-          const target = Math.round(u.spin / (Math.PI * 2)) * Math.PI * 2;
-          u.spinVel += (target - u.spin) * 7 * dt;
-          u.spinVel *= Math.exp(-dt * 3);
-          u.spin += u.spinVel * dt;
-        }
-        d.position.copy(pose.pos);
-        d.position.y += Math.sin(time * 1.3) * .05 * motion / root.scale.x;
-        extraE.set(-mouse.y * .16 * motion + Math.sin(time * .8) * .025 * motion, mouse.x * .3 * motion + u.spin, Math.sin(time * .6) * .02 * motion);
-        extraQ.setFromEuler(extraE);
-        d.quaternion.copy(pose.quat).multiply(extraQ);
+        d.scale.setScalar(K + (pose.scale - K) * outBack(fly));
+        u.shutter.position.x = .15 - .62 * sstep(.7, 1, e);
+      } else if (phase === 'hold') {
+        heldPose(1, u.spin, time, mouse, motion);
+        d.position.copy(held.pos);
+        d.quaternion.copy(held.quat);
         d.scale.setScalar(pose.scale);
         u.shutter.position.x = .15 - .62;
-      } else if (u.phase === 'return') {
-        u.t = motion ? Math.min(1, u.t + dt / RETURN_T) : 1;
-        const r = easeIn(Math.min(1, u.t / .72));
-        const drop = easeInOut(sstep(.62, 1, u.t));
+      } else {
+        const r = (t - R_START) / (1 - R_START);
+        const back = easeInOut(sstep(0, .66, r));
+        const drop = easeInOut(sstep(.56, 1, r));
+        const turn = easeInOut(sstep(0, .8, r));
+        heldPose(1 - back, u.spin, time, mouse, motion);
         tmpV.set(sx, Y_RISE, 0);
-        d.position.copy(u.from.pos).lerp(tmpV, r);
+        d.position.copy(held.pos).lerp(tmpV, back);
         d.position.y += (Y_REST - Y_RISE) * drop;
-        workQ.copy(u.from.quat).slerp(slotQ, easeInOut(Math.min(1, u.t / .8)));
-        extraQ.setFromAxisAngle(zAxis, Math.sin(Math.min(1, u.t / .8) * Math.PI) * .9);
+        workQ.copy(held.quat).slerp(slotQ, turn);
+        extraQ.setFromAxisAngle(zAxis, Math.sin(turn * Math.PI) * .9);
         d.quaternion.copy(workQ).multiply(extraQ);
-        d.scale.setScalar(u.from.scale + (K - u.from.scale) * r);
-        u.shutter.position.x = .15 - .62 * (1 - r);
-        if (u.t >= 1) {
-          u.phase = 'in';
-          u.label = `Track ${pad(i + 1)} · ${TRACKS[i].name} · click`;
-          u.reveal = 1;
-          redrawLabel(d, 1);
-          active = -1;
-          jolt = 1;
-          sfx.insert();
-        }
+        d.scale.setScalar(pose.scale + (K - pose.scale) * back);
+        u.shutter.position.x = .15 - .62 * (1 - back);
       }
 
-      if (u.phase !== 'in' && u.reveal < 1 && Math.abs(u.reveal - u.drawn) > .004) redrawLabel(d, u.reveal);
-      else if (u.phase === 'out' && u.drawn < 1 && u.reveal >= 1) redrawLabel(d, 1);
+      // The label writes itself once the disk has cleared the box and never un-writes on return.
+      // It types on a timer, but scroll also drives it, so it is always complete by mid-window.
+      if (!motion) u.reveal = 1;
+      else if (t < .1) u.reveal = u.typed = 0;
+      else {
+        u.typed = Math.min(1, u.typed + dt / 1.1);
+        u.reveal = Math.max(u.typed, sstep(.12, .42, t));
+      }
+      if (Math.abs(u.reveal - u.drawn) > .004) redrawLabel(d, u.reveal);
     });
   }
 
@@ -440,18 +471,12 @@ export function createDiskBox(scene) {
     group: root,
     hoverables: disks,
     update,
-    isOut: (i) => i === active && disks[i].userData.phase === 'out',
+    current: () => ds,
+    isOut: (i) => i === shown,
     hover(i) { hoverIdx = i; },
-    pick(i) {
-      if (i === active) return false;
-      override = i;
-      overrideT = clock;
-      sfx.click();
-      return true;
-    },
     grab(x) { dragging = true; dragX = x; dragMoved = 0; dragVel = 0; dragT = performance.now(); },
     drag(x) {
-      if (!dragging || active < 0) return;
+      if (!dragging || shown < 0) return;
       const dx = x - dragX;
       dragX = x;
       dragMoved += Math.abs(dx);
@@ -459,13 +484,13 @@ export function createDiskBox(scene) {
       const dts = Math.max(.008, (now - dragT) / 1000);
       dragT = now;
       dragVel = dragVel * .6 + (dx * .014 / dts) * .4;
-      disks[active].userData.spin += dx * .014;
+      disks[shown].userData.spin += dx * .014;
     },
     release() {
       if (!dragging) return;
       dragging = false;
-      if (active < 0) return;
-      const u = disks[active].userData;
+      if (shown < 0) return;
+      const u = disks[shown].userData;
       if (dragMoved < 5) {
         u.spinVel += 15;
         sfx.spin();
@@ -479,7 +504,8 @@ export function createDiskBox(scene) {
       plateTex.needsUpdate = true;
       disks.forEach(d => {
         const u = d.userData;
-        redrawLabel(d, u.phase === 'in' ? 1 : u.reveal);
+        if (u.phase === 'in') u.reveal = 1;
+        redrawLabel(d, u.reveal);
         drawBack(u.backTex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex);
         u.backTex.needsUpdate = true;
       });
