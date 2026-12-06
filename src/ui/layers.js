@@ -1,6 +1,6 @@
 import { sstep, bump } from '../lib/utils.js';
 import { REDUCE, scramble } from './shell.js';
-import { G, diskScroll, diskRaw, diskOut } from '../lib/timeline.js';
+import { G, diskScroll, diskRaw, diskOut, GAL_IN0, GAL_IN1, GAL_OUT0, GAL_OUT1, galleryAmt } from '../lib/timeline.js';
 import { TRACKS } from '../data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,11 +16,17 @@ function setLayer(el, alpha, transform) {
   if (transform !== undefined) el.style.transform = transform;
 }
 
-const DESK_STACK = [
-  { x: -4.5, y: -3.0, r: -3.8 },
-  { x:  4.0, y: -2.0, r:  3.2 },
-  { x: -3.5, y:  3.0, r: -2.4 },
-  { x:  5.0, y:  2.5, r:  4.0 }
+const FAN_DESKTOP = [
+  { x:  10, y:  8, r: -6.5 },
+  { x:   3, y: -4, r: -2.0 },
+  { x:  -3, y: -6, r:  2.2 },
+  { x: -10, y:  7, r:  6.2 }
+];
+const FAN_MOBILE = [
+  { x:  3, y:  3, r: -3.2 },
+  { x: -3, y:  1, r:  2.8 },
+  { x:  2, y: -3, r:  2.4 },
+  { x: -2, y: -1, r: -3.0 }
 ];
 
 export function createLayers(shell) {
@@ -31,12 +37,29 @@ export function createLayers(shell) {
   let sigShown = false;
 
   const cards = [...gal.querySelectorAll('.gal-card')];
-  const ticks = [...gal.querySelectorAll('.gal-ticks i')];
+  const galStage = gal.querySelector('.gal-stage');
   const galTitle = $('galTitle'), galSub = $('galSub'), galNote = $('galNote'), galNo = $('galNo');
-  let galIdx = -1;
   const [GA, GB] = G.gallery;
-  const GAL_IN0 = GA + .005, GAL_IN1 = GA + .04, GAL_OUT0 = GB - .035, GAL_OUT1 = GB - .005;
-  const FIRST = GA + .045, LAST = GB - .04;
+  const GD = GB - GA;
+  let hoveredIdx = -1, focusedIdx = -1, activeCapIdx = -1;
+
+  function applyGalleryCaption(idx) {
+    if (idx === activeCapIdx) return;
+    activeCapIdx = idx;
+    if (idx < 0) {
+      scramble(galTitle, "SenseHack '25", 0);
+      galSub.textContent = '04 frames from the last edition';
+      galNo.textContent = '04 FRAMES';
+      galNote.textContent = 'Click any photo to inspect';
+    } else {
+      const c = cards[idx];
+      scramble(galTitle, c.dataset.title || '', 260);
+      galSub.textContent = c.dataset.sub || '';
+      galNote.textContent = c.dataset.note || '';
+      galNo.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
+    }
+  }
+  const syncGalleryCaption = () => applyGalleryCaption(hoveredIdx >= 0 ? hoveredIdx : focusedIdx);
 
   const diskHint = $('diskHint');
 
@@ -87,7 +110,12 @@ export function createLayers(shell) {
   cards.forEach((el, i) => {
     const btn = el.querySelector('.gal-card-btn') || el;
     btn.addEventListener('click', () => openGalleryModal(i));
+    btn.addEventListener('pointerenter', () => { hoveredIdx = i; syncGalleryCaption(); });
+    btn.addEventListener('pointerleave', () => { if (hoveredIdx === i) { hoveredIdx = -1; syncGalleryCaption(); } });
+    btn.addEventListener('focusin', () => { focusedIdx = i; syncGalleryCaption(); });
+    btn.addEventListener('focusout', () => { if (focusedIdx === i) { focusedIdx = -1; syncGalleryCaption(); } });
   });
+  galStage?.addEventListener('pointerleave', () => { hoveredIdx = -1; syncGalleryCaption(); });
   galModalClose?.addEventListener('click', closeGalleryModal);
   galModalPrev?.addEventListener('click', () => openGalleryModal(modalIdx - 1));
   galModalNext?.addEventListener('click', () => openGalleryModal(modalIdx + 1));
@@ -181,77 +209,37 @@ export function createLayers(shell) {
       if (c.el.textContent !== t) c.el.textContent = t;
     }
 
-    const galA = bump(GAL_IN0, GAL_IN1, GAL_OUT0, GAL_OUT1, g) * (inWorld ? 1 : 0);
-    setLayer(gal, galA, `translateY(${((1 - sstep(GAL_IN0, GAL_IN1 + .02, g)) * 40 - sstep(GAL_OUT0, GAL_OUT1, g) * 40).toFixed(1)}px)`);
+    const galA = galleryAmt(g) * (inWorld ? 1 : 0);
+    setLayer(gal, galA, `translateY(${((1 - sstep(GAL_IN0, GAL_IN1 + GD * .12, g)) * 40 - sstep(GAL_OUT0, GAL_OUT1, g) * 40).toFixed(1)}px)`);
     if (galA > .01) {
-      const raw = Math.min(1, Math.max(0, (g - FIRST) / (LAST - FIRST))) * (n - 1);
-      const base = Math.floor(raw);
-      const f = REDUCE ? Math.round(raw) : base + sstep(.3, .7, raw - base);
-      const isMobile = window.innerWidth <= 820;
-      const mobileScale = isMobile ? 0.70 : 1.0;
-
+      const fan = window.innerWidth <= 820 ? FAN_MOBILE : FAN_DESKTOP;
       cards.forEach((el, i) => {
-        const desk = DESK_STACK[i];
-        const pDrop = i === 0 ? 1.0 : Math.min(1.0, Math.max(0.0, raw - (i - 1)));
-
-        let yPlunge, sc, r, opacity, shadowLift;
-
+        const { x: targetX, y: targetY, r: targetR } = fan[i];
+        el.style.zIndex = String(10 + i * 10);
         if (REDUCE) {
-          yPlunge = 0;
-          sc = 1.0;
-          r = 0;
-          opacity = sstep(0.0, 0.4, pDrop);
-          shadowLift = 0;
+          el.style.setProperty('--gal-x', `${targetX.toFixed(2)}%`);
+          el.style.setProperty('--gal-y', `${targetY.toFixed(2)}%`);
+          el.style.setProperty('--gal-r', `${targetR.toFixed(2)}deg`);
+          el.style.setProperty('--gal-s', '1');
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'auto';
         } else {
-          if (pDrop <= 0.01) {
-            yPlunge = -6.0;
-            sc = 1.04;
-            r = (desk.r + 6.0) * mobileScale;
-            opacity = 0;
-            shadowLift = 1.0;
-          } else if (pDrop < 0.85) {
-            const tNorm = pDrop / 0.85;
-            const plunge = tNorm * tNorm;
-            yPlunge = (1.0 - plunge) * -6.0;
-            sc = 1.04 - plunge * 0.04;
-            r = (desk.r + (1.0 - plunge) * 6.0) * mobileScale;
-            opacity = sstep(0.01, 0.35, pDrop);
-            shadowLift = 1.0 - plunge * 0.7;
-          } else {
-            const bounceT = (pDrop - 0.85) / 0.15;
-            const squash = Math.sin(bounceT * Math.PI) * 1.5;
-            yPlunge = squash;
-            sc = 1.0 - Math.sin(bounceT * Math.PI) * 0.015;
-            r = desk.r * mobileScale;
-            opacity = 1.0;
-            shadowLift = (1.0 - bounceT) * 0.3;
-          }
+          const staggerStart = GAL_IN0 + i * GD * .035;
+          const staggerEnd = GAL_IN1 + i * GD * .035;
+          const pCard = sstep(staggerStart, staggerEnd, g);
+          const op = sstep(0, 0.45, pCard);
+          el.style.setProperty('--gal-x', `${targetX.toFixed(2)}%`);
+          el.style.setProperty('--gal-y', `${(targetY + (1 - pCard) * 24).toFixed(2)}%`);
+          el.style.setProperty('--gal-r', `${(targetR * (1.4 - 0.4 * pCard)).toFixed(2)}deg`);
+          el.style.setProperty('--gal-s', (0.92 + 0.08 * pCard).toFixed(3));
+          el.style.opacity = op.toFixed(3);
+          el.style.pointerEvents = pCard > 0.8 ? 'auto' : 'none';
         }
-
-        const zIndex = 10 + i * 10;
-        const cover = i === n - 1 ? 0 : Math.min(1.0, Math.max(0.0, raw - i));
-        const dim = cover * 0.28;
-
-        const restX = desk.x * mobileScale;
-        const totalY = desk.y * mobileScale + yPlunge;
-
-        el.style.opacity = opacity.toFixed(3);
-        el.style.pointerEvents = opacity > 0.8 ? 'auto' : 'none';
-        el.style.transform = `translate(${restX.toFixed(2)}%, ${totalY.toFixed(2)}%) rotate(${r.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
-        el.style.zIndex = String(zIndex);
-        el.style.setProperty('--dim', dim.toFixed(3));
-        el.style.setProperty('--lift', shadowLift.toFixed(3));
       });
-      const idx = Math.min(n - 1, Math.round(f));
-      if (idx !== galIdx) {
-        galIdx = idx;
-        const c = cards[idx];
-        scramble(galTitle, c.dataset.title, 320);
-        galSub.textContent = c.dataset.sub;
-        galNote.textContent = c.dataset.note;
-        galNo.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}`;
-        ticks.forEach((t, i) => t.classList.toggle('on', i <= idx));
-      }
+    } else if (activeCapIdx !== -1 || hoveredIdx !== -1 || focusedIdx !== -1) {
+      hoveredIdx = -1;
+      focusedIdx = -1;
+      applyGalleryCaption(-1);
     }
 
     const diskA = sstep(G.travel2[1] - .02, G.travel2[1] + .015, g) * (1 - diskOut(g)) * (inWorld ? 1 : 0);

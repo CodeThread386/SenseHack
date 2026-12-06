@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { V, sstep, bump, monotone, fontsReady } from './lib/utils.js';
-import { P_CUT, G, Q_DISKS, warp as timelineAt, diskScroll, diskRaw, diskOut } from './lib/timeline.js';
+import { P_CUT, G, Q_DISKS, DISK_N, warp as timelineAt, diskScroll, diskRaw, diskG, galleryAmt, boxAmt } from './lib/timeline.js';
 import { sound, sfx } from './ui/sound.js';
 import { createShell, REDUCE } from './ui/shell.js';
 import { startCountdown } from './ui/countdown.js';
@@ -65,18 +65,14 @@ function run(renderer) {
   const post = createPost(renderer, tv.scene, tv.camera);
 
   const canvasFonts = ['700 56px "Unbounded"', '900 92px "Unbounded"', '500 36px "IBM Plex Mono"', '600 25px "IBM Plex Mono"', '500 36px "Inter"'];
-  const redrawAll = () => { redrawLabels(); world.diskBox.redraw(); tv.refreshText(); };
+  const redrawAll = () => { redrawLabels(); world.diskBox.redraw(); tv.refreshText(); world.diskBox.warmup?.(renderer); };
   Promise.all(canvasFonts.map((f) => (document.fonts ? document.fonts.load(f).catch(() => {}) : null))).then(redrawAll);
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', redrawAll);
-  fontsReady.then(() => {
-    redrawLabels();
-    world.diskBox.redraw();
-    tv.refreshText();
-  });
+  fontsReady.then(redrawAll);
 
   let depthAt = () => WORLD_Z0, boxDist = 6;
   const boxTarget = world.diskPos.clone().add(V(0, BOX_FIT.midY, 0));
-  const boxAim = (q) => sstep(.600, .628, q) * (1 - sstep(.655, .685, q));
+  const boxAim = (g) => sstep(G.travel2[0] + .01, G.travel2[1], g) * (1 - sstep(diskG(DISK_N + .03), G.disks[1] + .015, g));
   function buildDepth() {
     const zBox = world.diskPos.z + boxDist;
     depthAt = monotone([[0, WORLD_Z0], [.10, 3.5], [.40, -58], [.47, -63], [.55, -66], [.5525, -66.6], [.5755, zBox + 12],
@@ -110,6 +106,20 @@ function run(renderer) {
   }
   addEventListener('resize', resize);
   resize();
+
+  world.diskBox.group.visible = true;
+  world.diskBox.warmup?.(renderer);
+  renderer.compile(world.scene, world.camera);
+  world.diskBox.group.visible = false;
+
+  let galDecoded = false;
+  const decodeGalleryImages = async () => {
+    if (galDecoded) return;
+    galDecoded = true;
+    for (const img of document.querySelectorAll('.gal-card img')) {
+      try { await img.decode?.(); } catch {}
+    }
+  };
 
   function roomPose(r) {
     const cam = tv.camera;
@@ -255,7 +265,12 @@ function run(renderer) {
 
     const rect = shell.track.getBoundingClientRect();
     document.documentElement.classList.toggle('intro-finished', rect.bottom < innerHeight * .2);
-    if (!first && rect.bottom <= -50) return;
+    if (!first && rect.bottom <= -50) {
+      world.diskBox.reset();
+      prevZ = null;
+      warp = 0;
+      return;
+    }
     const max = rect.height - innerHeight;
     const pr = max > 0 ? Math.min(1, Math.max(0, -rect.top / max)) : 0;
     const { p, g } = timelineAt(pr);
@@ -281,10 +296,11 @@ function run(renderer) {
 
     if (shell.lenis) {
       const gs = G.gallery;
+      const gd = gs[1] - gs[0];
       const slowNum = inWorldNow(mode) * bump(.44, .47, .56, .60, q);
-      const slowGal = inWorldNow(mode) * bump(gs[0], gs[0] + .03, gs[1] - .03, gs[1], g);
+      const slowGal = inWorldNow(mode) * bump(gs[0], gs[0] + gd * .18, gs[1] - gd * .18, gs[1], g);
       const calm = (mode === 'world' && q > .69) || document.documentElement.classList.contains('intro-finished') ? 1 : 0;
-      const target = Math.max(.18, 1 - .72 * slowNum - .68 * slowGal - .5 * calm);
+      const target = Math.max(.18, 1 - .72 * slowNum - .28 * slowGal - .5 * calm);
       const o = shell.lenis.options;
       o.wheelMultiplier += (target - o.wheelMultiplier) * Math.min(1, dt * 5);
     }
@@ -330,7 +346,7 @@ function run(renderer) {
       world.screenCamera.position.set(mouse.x * .5, -mouse.y * .3, WORLD_Z0);
       world.screenCamera.lookAt(0, 0, WORLD_Z0 - 10);
       world.camLight.position.copy(world.screenCamera.position);
-      world.diskBox.group.visible = false;
+      world.diskBox.reset();
       if (frameN === 1 || (u.uMix.value < .999 && frameN % 2 === 0)) {
         world.glow.visible = true;
         renderer.setRenderTarget(tv.worldTarget);
@@ -348,12 +364,17 @@ function run(renderer) {
       tv.setActive(false);
       const cam = world.camera;
       z = depthAt(q);
-      speed = prevZ === null ? 0 : Math.abs(z - prevZ) / Math.max(dt, 1e-3);
+      const dz = prevZ === null ? 0 : Math.abs(z - prevZ);
+      const isJump = prevZ === null || dz > 14;
+      speed = isJump ? 0 : dz / Math.max(dt, 1e-3);
       prevZ = z;
-      warp += (Math.min(1, speed / 45) - warp) * (1 - Math.exp(-dt * 4));
+      const galA = galleryAmt(g);
+      const boxIn = boxAmt(g, q);
+      const warpTarget = (isJump || galA > 0.05 || boxIn > 0.1) ? 0 : Math.min(0.45, speed / 95);
+      warp += (warpTarget - warp) * (1 - Math.exp(-dt * 4));
 
       const pos = pathPoint(z);
-      const aim = boxAim(q);
+      const aim = boxAim(g);
       pos.x += (boxTarget.x + .12 - pos.x) * aim;
       pos.y += (boxTarget.y + .85 - pos.y) * aim;
       const inside = sstep(2, -8, z), outside = sstep(-121, -132, z);
@@ -364,7 +385,7 @@ function run(renderer) {
       look.add(tmp.set(mouse.x * amp * .3, -mouse.y * amp * .2 + outside * Math.sin(time * .2) * 1.2, 0));
       cam.lookAt(look);
       const ahead = pathPoint(z - 4);
-      cam.rotateZ(-mouse.x * .04 - inside * (1 - outside) * (ahead.x - pos.x) * .9 + warp * Math.sin(time * 1.3) * .03);
+      cam.rotateZ(-mouse.x * .04 - inside * (1 - outside) * (ahead.x - pos.x) * .9 + warp * Math.sin(time * 1.3) * .012);
       world.camLight.position.copy(cam.position);
 
       const [, n1] = G.numOut, [t1a, t1b] = G.travel1, [ga, gb] = G.gallery, [, t2b] = G.travel2;
@@ -373,15 +394,15 @@ function run(renderer) {
       const shiftBox = sstep(gb + .045, t2b, g) * (1 - sstep(.645, .675, q))
         * (1 - sstep(G.disks[1] - .04, G.disks[1], g)) * 0;
       const shiftUp = shiftNum + shiftGal;
-      cam.fov = baseFov + warp * 16;
+      cam.fov = baseFov + warp * 6;
       cam.setViewOffset(W, H,
-        portrait ? 0 : W * (.2 * shiftGal - .2 * shiftNum - .22 * shiftBox),
+        portrait ? 0 : W * (-.2 * shiftNum - .22 * shiftBox),
         portrait ? H * (.17 * shiftUp - .08 * shiftBox) : 0, W, H);
       post.show(world.scene, cam);
       world.glow.visible = z > -123;
       world.glow.scale.setScalar(46 + sstep(-90, -122, z) * 40);
 
-      const glitch = bump(.635, .665, .71, .745, q) + (REDUCE ? 0 : warp * .08) + tv.state.burst * 1.2;
+      const glitch = bump(.635, .665, .71, .745, q) + (REDUCE ? 0 : warp * .03) + tv.state.burst * 1.2;
       world.tunnel.uniforms.uAlt.value = bump(.63, .66, .72, .76, q);
       world.tunnel.uniforms.uWarp.value = warp;
       post.retro.uGlitch.value = REDUCE ? glitch * .25 : glitch;
@@ -390,9 +411,6 @@ function run(renderer) {
 
       world.updateDisk({ time, dt, q, mouse, motion });
 
-      const boxIn = sstep(G.travel2[0] + .02, G.travel2[1] - .005, g)
-        * (1 - sstep(.655, .675, q))
-        * (1 - diskOut(g));
       world.diskBox.update({ dt, time, ds: diskScroll(g), boxIn, mouse, motion, camera: cam, base: world.diskPos });
 
       post.retro.uSmear.value = sstep(.765, .955, q);
@@ -420,6 +438,8 @@ function run(renderer) {
       first = false;
       document.documentElement.classList.add('gl-ready');
       boot.ready();
+      if (booted) setTimeout(decodeGalleryImages, 150);
+      else addEventListener('boot:done', decodeGalleryImages, { once: true });
     }
     if (rect.bottom > -50) scheduleFrame();
   }

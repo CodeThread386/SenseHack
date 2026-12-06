@@ -28,7 +28,6 @@ const slotX = (i) => (i - (N - 1) / 2) * PITCH;
 const pad = (n) => String(n).padStart(2, '0');
 const easeInOut = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const outBack = (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-const GLYPHS = '▓▒░#%&@$01<>/';
 const isDark = (hex) => { const c = new THREE.Color(hex); return c.r * .3 + c.g * .59 + c.b * .11 < .45; };
 
 function wrap(ctx, text, maxW) {
@@ -54,7 +53,7 @@ function fitFill(ctx, text, x, y, maxW) {
   ctx.restore();
 }
 
-function drawLabel(ctx, t, i, reveal) {
+function drawLabel(ctx, t, i) {
   const W = LABEL_W, H = LABEL_H, M = 52;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#efe6da';
@@ -75,14 +74,7 @@ function drawLabel(ctx, t, i, reveal) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  const k = Math.max(0, Math.min(1, reveal));
-  const titleK = sstep(0, .22, k);
-  let title = t.name.toUpperCase();
-  if (titleK < 1) {
-    let out = '';
-    for (let c = 0; c < title.length; c++) out += (c / title.length < titleK || title[c] === ' ') ? title[c] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
-    title = out;
-  }
+  const title = t.name.toUpperCase();
   let size = 68;
   let titleLines;
   for (; size >= 50; size -= 6) {
@@ -96,18 +88,15 @@ function drawLabel(ctx, t, i, reveal) {
     fitFill(ctx, line, M, 108 + size + lineIndex * titleLineHeight, W - M * 2 - 8);
   });
 
-  const tagA = sstep(.18, .34, k);
-  ctx.globalAlpha = tagA;
   ctx.fillStyle = '#c43d0c';
   ctx.font = '56px "Brigold", "Unbounded", "Arial Black", sans-serif';
   const titleBottom = 108 + size + (titleLines.length - 1) * titleLineHeight;
   const tagY = titleBottom + 70;
   fitFill(ctx, t.tag, M, tagY, W - M * 2 - 24);
-  ctx.globalAlpha = 1;
 
   const ruleY = tagY + 38;
   ctx.fillStyle = '#141110';
-  ctx.fillRect(M, ruleY, (W - M * 2) * sstep(.25, .4, k), 3);
+  ctx.fillRect(M, ruleY, W - M * 2, 3);
 
   const chipY = H - 150;
   const descTop = ruleY + 66, descBottom = chipY - 34 - 26;
@@ -121,21 +110,9 @@ function drawLabel(ctx, t, i, reveal) {
   }
   const lh = dSize * 1.36;
   ctx.fillStyle = '#2a1d16';
-  const total = t.desc.length;
-  let shown = Math.floor(sstep(.32, .82, k) * total);
   lines.forEach((ln, li) => {
-    const part = ln.slice(0, Math.max(0, shown));
-    shown -= ln.length + 1;
-    ctx.fillText(part, M, descTop + li * lh);
+    ctx.fillText(ln, M, descTop + li * lh);
   });
-  if (k > .32 && k < .84 && (Date.now() / 300 | 0) % 2 === 0) {
-    const li = Math.min(lines.length - 1, lines.findIndex((_, j) => lines.slice(0, j + 1).join(' ').length >= Math.floor(sstep(.32, .82, k) * total)));
-    const row = li < 0 ? lines.length - 1 : li;
-    const typed = Math.floor(sstep(.32, .82, k) * total) - lines.slice(0, row).join(' ').length - (row ? 1 : 0);
-    const x = M + ctx.measureText(lines[row].slice(0, Math.max(0, typed))).width + 4;
-    ctx.fillStyle = '#ff5a1f';
-    ctx.fillRect(x, descTop + row * lh - dSize * .83, 18, dSize);
-  }
 
   const chips = t.focus.split('·').map(s => s.trim()).filter(Boolean);
   let chipSize = 24;
@@ -150,13 +127,10 @@ function drawLabel(ctx, t, i, reveal) {
   }
   let x = M;
   ctx.font = `600 ${chipSize}px "IBM Plex Mono", ui-monospace, monospace`;
-  chips.forEach((c, ci) => {
-    const a = sstep(.62 + ci * .05, .74 + ci * .05, k);
-    if (a <= 0) return;
+  chips.forEach((c) => {
     const label = c.toUpperCase();
     const w = ctx.measureText(label).width + chipPad * 2;
     if (x + w > W - M) return;
-    ctx.globalAlpha = a;
     ctx.strokeStyle = '#141110';
     ctx.lineWidth = 3;
     ctx.strokeRect(x, chipY - 34, w, 48);
@@ -164,7 +138,6 @@ function drawLabel(ctx, t, i, reveal) {
     ctx.fillText(label, x + chipPad, chipY);
     x += w + chipGap;
   });
-  ctx.globalAlpha = 1;
 
   ctx.fillStyle = '#7a6b60';
   ctx.font = '500 24px "IBM Plex Mono", ui-monospace, monospace';
@@ -216,8 +189,8 @@ function makeTrackDisk(t, i) {
   }
   g.add(shutter);
 
-  const tex = canvasTex(LABEL_W, LABEL_H, (c) => drawLabel(c, t, i, 1));
-  tex.anisotropy = 8;
+  const tex = canvasTex(LABEL_W, LABEL_H, (c) => drawLabel(c, t, i));
+  tex.anisotropy = 4;
   const label = new THREE.Mesh(new THREE.PlaneGeometry(3.24, 3.24 * LABEL_H / LABEL_W), new THREE.MeshStandardMaterial({ map: tex, roughness: .85, envMapIntensity: .3 }));
   label.position.set(0, -.36, .072);
   g.add(label);
@@ -234,7 +207,7 @@ function makeTrackDisk(t, i) {
 
   g.userData = {
     trackIndex: i, label: `Track ${pad(i + 1)} · ${t.name} · click`, shutter, tex, backTex,
-    phase: 'in', reveal: 1, typed: 1, peek: 0, spin: 0, spinVel: 0, drawn: 1
+    phase: 'in', peek: 0, spin: 0, spinVel: 0, drawn: 1
   };
   return g;
 }
@@ -337,13 +310,6 @@ export function createDiskBox(scene) {
     held.quat.copy(pose.quat).multiply(extraQ);
   }
 
-  function redrawLabel(d, k) {
-    const u = d.userData;
-    drawLabel(u.tex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex, k);
-    u.tex.needsUpdate = true;
-    u.drawn = k;
-  }
-
   const landing = (t) => {
     const r = (t - R_START) / (1 - R_START);
     return sstep(.78, 1, r) * (1 - sstep(1, 1.45, r));
@@ -361,12 +327,33 @@ export function createDiskBox(scene) {
     else if (phase === 'in' && from === 'return') sfx.insert();
   }
 
+  // Back to the resting state when the box is off screen, so it re-enters clean.
+  function reset() {
+    root.visible = false;
+    primed = false;
+    shown = -1;
+    hoverIdx = -1;
+    dragging = false;
+    disks.forEach((d, i) => {
+      const u = d.userData;
+      u.phase = 'in';
+      u.peek = 0;
+      u.spin = 0;
+      u.spinVel = 0;
+      u.label = `Track ${pad(i + 1)} · ${TRACKS[i].name} · click`;
+      leds[i].material.opacity = .15;
+    });
+  }
+
   function update({ dt, time, ds: target, boxIn, mouse, motion, camera, base }) {
     root.visible = boxIn > .002;
-    if (!root.visible || !primed) {
+    if (!root.visible) {
+      reset();
+      return;
+    }
+    if (!primed) {
       ds = target;
       primed = true;
-      if (!root.visible) return;
     } else if (!motion || Math.abs(target - ds) < .0004) {
       ds = target;
     } else {
@@ -454,16 +441,6 @@ export function createDiskBox(scene) {
         d.scale.setScalar(pose.scale + (K - pose.scale) * back);
         u.shutter.position.x = .15 - .62 * (1 - back);
       }
-
-      // The label writes itself once the disk has cleared the box and never un-writes on return.
-      // It types on a timer, but scroll also drives it, so it is always complete by mid-window.
-      if (!motion) u.reveal = 1;
-      else if (t < .1) u.reveal = u.typed = 0;
-      else {
-        u.typed = Math.min(1, u.typed + dt / 1.1);
-        u.reveal = Math.max(u.typed, sstep(.12, .42, t));
-      }
-      if (Math.abs(u.reveal - u.drawn) > .004) redrawLabel(d, u.reveal);
     });
   }
 
@@ -499,13 +476,22 @@ export function createDiskBox(scene) {
         sfx.spin();
       }
     },
+    reset,
+    warmup(renderer) {
+      if (!renderer?.initTexture) return;
+      renderer.initTexture(plateTex);
+      disks.forEach((d) => {
+        renderer.initTexture(d.userData.tex);
+        renderer.initTexture(d.userData.backTex);
+      });
+    },
     redraw() {
       drawPlate(plateTex.image.getContext('2d'), plateTex.image.width, plateTex.image.height);
       plateTex.needsUpdate = true;
       disks.forEach(d => {
         const u = d.userData;
-        if (u.phase === 'in') u.reveal = 1;
-        redrawLabel(d, u.reveal);
+        drawLabel(u.tex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex);
+        u.tex.needsUpdate = true;
         drawBack(u.backTex.image.getContext('2d'), TRACKS[u.trackIndex], u.trackIndex);
         u.backTex.needsUpdate = true;
       });
